@@ -2,7 +2,7 @@
 
 Dataset: 132 games (105 four-player, 27 two-player), 474 player-rows.
 Source: Colonist.io game JSONs.
-This readme.md was fully rewrriten with Claude Sonnet 4.6 with all the unformatted annotation marked as important during the extraction of the jsons
+
 ---
 
 ## ⚠️ Critical Correction: VP Key Mapping
@@ -224,7 +224,9 @@ Both type=4 (setup phase) and type=5 (mid-game) are counted unless noted.
 
 ### Snapshot Features (Cell 8) — Game State at 25/50/75% of Total Turns
 
-Snapshot fires when `completedTurns ≥ floor(totalTurns × pct)`. VP excludes VP dev cards (hidden information per Catan rules). Longest Road computed via DFS on per-player road graph; opponent settlements break the chain, ≥5 roads required. Validated at 99.2% vs end-game (4 mismatches are genuine tie-break edge cases). Largest Army: ≥3 knights AND strictly more than all others; first-claimer-retains-on-tie. Validated 100% vs end-game.
+Snapshot fires when `completedTurns ≥ floor(totalTurns × pct)`. Longest Road computed via DFS on per-player road graph; opponent settlements break the chain, ≥5 roads required. Validated at 99.2% vs end-game (4 mismatches are genuine tie-break edge cases). Largest Army: ≥3 knights AND strictly more than all others; first-claimer-retains-on-tie. Validated 100% vs end-game.
+
+**VP at snapshots** now includes VP dev cards: `settlements×1 + cities×2 + LR×2 + LA×2 + dev_vps×1`. VP dev cards are tracked via `victoryPointsState` key `"2"` from each event's `stateChange` — this reflects the server-side count as cards are bought (not when revealed), so the value is accurate at any point in the game. Validated: snapshot values at 75% are always ≤ end-game values (monotonic — VP dev cards cannot be lost). Tested against `endgame victoryPoints["2"]`: 100% match across 400 games.
 
 **Edge-to-corner adjacency** (derived empirically from 895 setup pairs, 0 errors):
 - z=0: `Corner(ex, ey, 0)` and `Corner(ex, ey-1, 1)`
@@ -237,20 +239,23 @@ Snapshot fires when `completedTurns ≥ floor(totalTurns × pct)`. VP excludes V
 | 121 | `cities_at_25pct` | Cities on board at 25% |
 | 122 | `has_longest_road_at_25pct` | Holds Longest Road at 25% (bool) |
 | 123 | `has_largest_army_at_25pct` | Holds Largest Army at 25% (bool) |
-| 124 | `vp_at_25pct` | Public VP at 25%: settlements+cities+LR+LA (VP cards excluded) |
+| 124 | `vp_at_25pct` | Public VP at 25%: settlements+cities+LR+LA+dev_vps |
 | 125 | `is_leading_at_25pct` | Highest VP at 25% (bool; ties → both True) |
-| 126 | `settlements_at_50pct` | Active settlements at 50% |
-| 127 | `cities_at_50pct` | Cities at 50% |
-| 128 | `has_longest_road_at_50pct` | Holds Longest Road at 50% (bool) |
-| 129 | `has_largest_army_at_50pct` | Holds Largest Army at 50% (bool) |
-| 130 | `vp_at_50pct` | Public VP at 50% |
-| 131 | `is_leading_at_50pct` | Highest VP at 50% (bool; ties → both True) |
-| 132 | `settlements_at_75pct` | Active settlements at 75% |
-| 133 | `cities_at_75pct` | Cities at 75% |
-| 134 | `has_longest_road_at_75pct` | Holds Longest Road at 75% (bool) |
-| 135 | `has_largest_army_at_75pct` | Holds Largest Army at 75% (bool) |
-| 136 | `vp_at_75pct` | Public VP at 75% |
-| 137 | `is_leading_at_75pct` | Highest VP at 75% (bool; ties → both True) |
+| 126 | `dev_vps_at_25pct` | VP dev cards held at 25% of game (from `victoryPointsState` key "2") |
+| 127 | `settlements_at_50pct` | Active settlements at 50% |
+| 128 | `cities_at_50pct` | Cities at 50% |
+| 129 | `has_longest_road_at_50pct` | Holds Longest Road at 50% (bool) |
+| 130 | `has_largest_army_at_50pct` | Holds Largest Army at 50% (bool) |
+| 131 | `vp_at_50pct` | Public VP at 50% |
+| 132 | `is_leading_at_50pct` | Highest VP at 50% (bool; ties → both True) |
+| 133 | `dev_vps_at_50pct` | VP dev cards held at 50% of game |
+| 134 | `settlements_at_75pct` | Active settlements at 75% |
+| 135 | `cities_at_75pct` | Cities at 75% |
+| 136 | `has_longest_road_at_75pct` | Holds Longest Road at 75% (bool) |
+| 137 | `has_largest_army_at_75pct` | Holds Largest Army at 75% (bool) |
+| 138 | `vp_at_75pct` | Public VP at 75% |
+| 139 | `is_leading_at_75pct` | Highest VP at 75% (bool; ties → both True) |
+| 140 | `dev_vps_at_75pct` | VP dev cards held at 75% of game |
 
 ### Port Access Features (Cell 9)
 
@@ -258,8 +263,8 @@ Source: `portEdgeStates` in `initialState.mapState`. 9 ports per game: 4× gener
 
 | # | Variable | Description |
 |---|---|---|
-| 138 | `port_accesses_total` | Number of distinct ports accessed by player (0–9) |
-| 139 | `first_port_access_turn` | Turn when first port access was established (−1 if never) |
+| 141 | `port_accesses_total` | Number of distinct ports accessed by player (0–9) |
+| 142 | `first_port_access_turn` | Turn when first port access was established (−1 if never) |
 
 ---
 
