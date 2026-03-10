@@ -1,1 +1,858 @@
+{
+  "data": {
+    "playerUserStates": [...],
+    "playOrder": [2, 5, 3, 1],
+    "gameSettings": {...},
+    "eventHistory": {
+      "events": [...],
+      "endGameState": {...},
+      "totalTurnCount": 69,
+      "initialState": {...}
+    }
+  }
+}
+```
 
+---
+
+## Repository Structure
+
+| File | Description |
+|---|---|
+| `jsonstructure.ipynb` | Exploration of raw JSON schema and event types |
+| `jsonextraction.ipynb` | Full extraction pipeline → 142 features per player-row |
+| `parquetcleaning.ipynb` | Cohesion checks, null handling, final cleaning |
+| `catan_complete.parquet` | Raw extracted dataset |
+| `catan_cleaned.parquet` | Final analysis-ready dataset |
+| `READMEextractiondata.md` | Full variable legend (142 columns) |
+
+---
+
+## Extraction Pipeline
+
+The extraction notebook parses every game JSON and produces a flat player-level dataset. The pipeline was built with strict empirical validation at every step — no assumptions were made about the data format without verification against the raw files.
+
+### Key extraction decisions and corrections
+
+**VP key mapping (corrected from source README):**
+
+| VP dict key | Field | Multiplier |
+|---|---|---|
+| 0 | Settlements | ×1 VP |
+| 1 | Cities | ×2 VP |
+| 2 | VP Dev Cards | ×1 VP |
+| 3 | Largest Army | ×2 VP |
+| 4 | Longest Road | ×2 VP |
+
+The original dataset README had keys 2/3/4 transposed. The correction was validated empirically: with the corrected multipliers, 121/132 winners reach the VP target with 0 false ties; the old mapping produced only 96/132 with 25 false ties.
+
+**Event type reference:**
+
+| Type | Description |
+|---|---|
+| 4 | Building placed (settlement/road/city) |
+| 20 | Development card played |
+| 21 | Year of Plenty picks |
+| 47 | Resource production (dice + setup) |
+| 49 | Robber moved |
+| 55 | Cards discarded on 7 |
+| 66 | Achievement claimed (Longest Road / Largest Army) |
+| 115 | Player-to-player trade |
+| 116 | Bank/port trade |
+
+**Resource enums:** 1=Brick, 2=Wool, 3=Grain, 4=Ore, 5=Lumber
+
+**Dev card enums:** 10/11=Knight, 12=Monopoly, 13=VP, 14=Road Building, 15=Year of Plenty
+
+**Board coordinates:** Hexes `(x, y)` · Corners `(x, y, z)` where z=0=up, z=1=down · Edge-to-corner adjacency derived empirically from 895 setup pairs (0 errors)
+
+---
+
+## Dataset Overview — 142 Features
+
+The cleaned dataset contains one row per player per game. Features are grouped into 11 sections:
+
+| Section | Columns | Description |
+|---|---|---|
+| Game Info | 0–3 | ID, timestamp, turns, duration |
+| Game Settings | 4–13 | VP target, player count, speed, ranked, karma |
+| Player Info | 14–19 | Color, bot flag, turn order |
+| End Game Results | 20–21 | Rank, winner |
+| Victory Points | 22–26 | Settlements, cities, VP cards, army, road (corrected key mapping) |
+| Activity Stats | 27–32 | Cards played/bought, trades proposed/completed, robber blocks |
+| Resource Stats | 33–44 | Income/loss breakdown by source (dice, trades, robbing, dev cards) |
+| Dice Stats | 45–55 | Roll frequency for each value 2–12 |
+| Resource Cards Drawn | 56–60 | Game-level bank draws per resource |
+| Dev Cards Drawn | 61–66 | Game-level dev card counts by type |
+| Building & Event Stats | 67–79 | Settlements/cities/roads built, trades, cards played, discards |
+| Starting Position | 80–90 | Corner IDs, pip score, resource access, road/city resource flags |
+| Engineered Features | 91–101 | VP total, efficiency ratios, income rank, VP rank |
+| Per-Player Resources | 102–119 | Per-resource dice production, bank trades, YoP, first-to flags |
+| Snapshot Features | 120–140 | Game state at 25/50/75% of turns: settlements, cities, LR, LA, VP, dev VP cards, lead flag |
+| Port Access | 141–142 | Distinct ports accessed, turn of first port access |
+
+Full variable legend with source notes, data types, and validation results: [`READMEextractiondata.md`](READMEextractiondata.md)
+
+---
+
+## Validation Summary
+
+All extractions were cross-validated against raw JSON across 132 games (474 player-rows):
+
+| Check | Result |
+|---|---|
+| VP key mapping (corrected) | 121/132 winners reach target · 0 false ties |
+| Activity & resource stats | 0 mismatches across all 474 rows |
+| Building event identity | 474/474 |
+| `player_X_total_from_bank` sum == `total_X_drawn` | 132/132 games · all 5 resources |
+| Longest Road snapshot vs end-game | 470/474 (99.2%) · 4 genuine tie-break edge cases |
+| Largest Army snapshot vs end-game | 474/474 (100%) |
+| `dev_vps` snapshot vs end-game `victoryPoints["2"]` | 400/400 games (100%) |
+| Port edge → corner mapping | 1188/1188 valid |
+| `successful_trades == events_player_trades` | 474/474 |
+
+### Known data quirks
+
+- **27 two-player games** (VP target=15, 11 won by resignation/timeout) — filter `max_players == 2` for standard analysis
+- **`rolling_income`** inconsistently includes starting resources across games (~12% of games) — use `player_X_drawn` columns for per-player dice production instead
+- **Game 134353330** — abandoned during setup, 2 null values for `starting_settlement_2`
+- **Dev card enum 10** — never appears; only enum 11 used for knights (dead code branch, no data impact)
+- **`proposed_trades`** counts all proposals including failed/rejected; `successful_trades` counts only completed player-to-player trades
+
+---
+
+## Roadmap
+
+### ✅ Phase 1 — Data Engineering (complete)
+- Raw JSON schema exploration
+- Full extraction pipeline (142 features)
+- Empirical validation of all fields against raw source
+- VP key correction
+- Mid-game snapshot reconstruction (25/50/75% of turns)
+- Per-player resource tracking
+- Port access features
+- Dev VP card tracking via `victoryPointsState`
+
+### ✅ Phase 2 — Dataset Cleaning (complete)
+- Cohesion audit (16 systematic checks + 9 deep dives)
+- Null handling and edge case documentation
+- Final parquet export (`catan_cleaned.parquet`)
+
+### 🔲 Phase 3 — Exploratory Analysis (next)
+- Win rate by turn order position
+- Starting pip score and resource diversity vs win rate
+- Port access timing and win correlation
+- Resource income distribution by player archetype
+- Snapshot VP trajectory analysis — when do winners separate from the field?
+
+### 🔲 Phase 4 — Machine Learning
+
+#### 4.1 — Endgame Win Classification
+Train a binary classifier (`winner = True/False`) on all 142 features to establish a full-information baseline. Candidate models: XGBoost, Random Forest, Logistic Regression. Primary output: **feature importance ranking** — which variables are the strongest predictors of winning? Hypotheses to test: does `starting_pip_score` dominate early, or do mid-game resource efficiency ratios (`income_per_turn`, `dev_card_efficiency`) carry more weight?
+
+#### 4.2 — Temporal Win Prediction (Early Oracle Model)
+Using only snapshot features available at 25%, 50%, and 75% of total turns — no end-game data — train a classifier to predict the winner at each checkpoint. This answers the core question: **at what point in a Catan game is the outcome statistically determined?** The 75%-snapshot model is the anchor; degradation in accuracy at 50% and 25% quantifies how much information is lost from earlier observation.
+
+#### 4.3 — Strategic Archetype Discovery (Unsupervised Clustering)
+Apply dimensionality reduction (UMAP) followed by clustering (HDBSCAN or k-means) on the resource and building feature space to discover natural **player archetypes** — e.g. city-rush builders, road-dominant expansion players, dev-card hoarders, port traders. Validate clusters against win rates to determine which archetypes outperform in standard play.
+
+#### 4.4 — Causal Feature Screening via Permutation Importance
+Beyond standard feature importance, apply **permutation-based Shapley value decomposition** (SHAP) to the trained win classifier to produce interpretable, game-theoretic explanations of individual predictions. Target outputs: which starting positions, mid-game pivots, and resource compositions most consistently explain winner separation from the field.
+
+#### 4.5 — Survival Analysis on Game Duration
+Model game duration (`total_turns`) using **Cox proportional hazards regression**, treating early elimination or decisive VP separation as the event of interest. This frames the question differently from classification: not just *who wins*, but *how quickly* certain strategic configurations close out a game.
+
+---
+
+## Citation
+```
+Catan-data/dataset (2025)
+43,947 anonymised 4-player Catan games
+https://github.com/Catan-data/dataset
+
+{
+  "data": {
+    "playerUserStates": [...],
+    "playOrder": [2, 5, 3, 1],
+    "gameSettings": {...},
+    "eventHistory": {
+      "events": [...],
+      "endGameState": {...},
+      "totalTurnCount": 69,
+      "initialState": {...}
+    }
+  }
+}
+```
+
+---
+
+## Repository Structure
+
+| File | Description |
+|---|---|
+| `jsonstructure.ipynb` | Exploration of raw JSON schema and event types |
+| `jsonextraction.ipynb` | Full extraction pipeline → 142 features per player-row |
+| `parquetcleaning.ipynb` | Cohesion checks, null handling, final cleaning |
+| `catan_complete.parquet` | Raw extracted dataset |
+| `catan_cleaned.parquet` | Final analysis-ready dataset |
+| `READMEextractiondata.md` | Full variable legend (142 columns) |
+
+---
+
+## Extraction Pipeline
+
+The extraction notebook parses every game JSON and produces a flat player-level dataset. The pipeline was built with strict empirical validation at every step — no assumptions were made about the data format without verification against the raw files.
+
+### Key extraction decisions and corrections
+
+**VP key mapping (corrected from source README):**
+
+| VP dict key | Field | Multiplier |
+|---|---|---|
+| 0 | Settlements | ×1 VP |
+| 1 | Cities | ×2 VP |
+| 2 | VP Dev Cards | ×1 VP |
+| 3 | Largest Army | ×2 VP |
+| 4 | Longest Road | ×2 VP |
+
+The original dataset README had keys 2/3/4 transposed. The correction was validated empirically: with the corrected multipliers, 121/132 winners reach the VP target with 0 false ties; the old mapping produced only 96/132 with 25 false ties.
+
+**Event type reference:**
+
+| Type | Description |
+|---|---|
+| 4 | Building placed (settlement/road/city) |
+| 20 | Development card played |
+| 21 | Year of Plenty picks |
+| 47 | Resource production (dice + setup) |
+| 49 | Robber moved |
+| 55 | Cards discarded on 7 |
+| 66 | Achievement claimed (Longest Road / Largest Army) |
+| 115 | Player-to-player trade |
+| 116 | Bank/port trade |
+
+**Resource enums:** 1=Brick, 2=Wool, 3=Grain, 4=Ore, 5=Lumber
+
+**Dev card enums:** 10/11=Knight, 12=Monopoly, 13=VP, 14=Road Building, 15=Year of Plenty
+
+**Board coordinates:** Hexes `(x, y)` · Corners `(x, y, z)` where z=0=up, z=1=down · Edge-to-corner adjacency derived empirically from 895 setup pairs (0 errors)
+
+---
+
+## Dataset Overview — 142 Features
+
+The cleaned dataset contains one row per player per game. Features are grouped into 11 sections:
+
+| Section | Columns | Description |
+|---|---|---|
+| Game Info | 0–3 | ID, timestamp, turns, duration |
+| Game Settings | 4–13 | VP target, player count, speed, ranked, karma |
+| Player Info | 14–19 | Color, bot flag, turn order |
+| End Game Results | 20–21 | Rank, winner |
+| Victory Points | 22–26 | Settlements, cities, VP cards, army, road (corrected key mapping) |
+| Activity Stats | 27–32 | Cards played/bought, trades proposed/completed, robber blocks |
+| Resource Stats | 33–44 | Income/loss breakdown by source (dice, trades, robbing, dev cards) |
+| Dice Stats | 45–55 | Roll frequency for each value 2–12 |
+| Resource Cards Drawn | 56–60 | Game-level bank draws per resource |
+| Dev Cards Drawn | 61–66 | Game-level dev card counts by type |
+| Building & Event Stats | 67–79 | Settlements/cities/roads built, trades, cards played, discards |
+| Starting Position | 80–90 | Corner IDs, pip score, resource access, road/city resource flags |
+| Engineered Features | 91–101 | VP total, efficiency ratios, income rank, VP rank |
+| Per-Player Resources | 102–119 | Per-resource dice production, bank trades, YoP, first-to flags |
+| Snapshot Features | 120–140 | Game state at 25/50/75% of turns: settlements, cities, LR, LA, VP, dev VP cards, lead flag |
+| Port Access | 141–142 | Distinct ports accessed, turn of first port access |
+
+Full variable legend with source notes, data types, and validation results: [`READMEextractiondata.md`](READMEextractiondata.md)
+
+---
+
+## Validation Summary
+
+All extractions were cross-validated against raw JSON across 132 games (474 player-rows):
+
+| Check | Result |
+|---|---|
+| VP key mapping (corrected) | 121/132 winners reach target · 0 false ties |
+| Activity & resource stats | 0 mismatches across all 474 rows |
+| Building event identity | 474/474 |
+| `player_X_total_from_bank` sum == `total_X_drawn` | 132/132 games · all 5 resources |
+| Longest Road snapshot vs end-game | 470/474 (99.2%) · 4 genuine tie-break edge cases |
+| Largest Army snapshot vs end-game | 474/474 (100%) |
+| `dev_vps` snapshot vs end-game `victoryPoints["2"]` | 400/400 games (100%) |
+| Port edge → corner mapping | 1188/1188 valid |
+| `successful_trades == events_player_trades` | 474/474 |
+
+### Known data quirks
+
+- **27 two-player games** (VP target=15, 11 won by resignation/timeout) — filter `max_players == 2` for standard analysis
+- **`rolling_income`** inconsistently includes starting resources across games (~12% of games) — use `player_X_drawn` columns for per-player dice production instead
+- **Game 134353330** — abandoned during setup, 2 null values for `starting_settlement_2`
+- **Dev card enum 10** — never appears; only enum 11 used for knights (dead code branch, no data impact)
+- **`proposed_trades`** counts all proposals including failed/rejected; `successful_trades` counts only completed player-to-player trades
+
+---
+
+## Roadmap
+
+### ✅ Phase 1 — Data Engineering (complete)
+- Raw JSON schema exploration
+- Full extraction pipeline (142 features)
+- Empirical validation of all fields against raw source
+- VP key correction
+- Mid-game snapshot reconstruction (25/50/75% of turns)
+- Per-player resource tracking
+- Port access features
+- Dev VP card tracking via `victoryPointsState`
+
+### ✅ Phase 2 — Dataset Cleaning (complete)
+- Cohesion audit (16 systematic checks + 9 deep dives)
+- Null handling and edge case documentation
+- Final parquet export (`catan_cleaned.parquet`)
+
+### 🔲 Phase 3 — Exploratory Analysis (next)
+- Win rate by turn order position
+- Starting pip score and resource diversity vs win rate
+- Port access timing and win correlation
+- Resource income distribution by player archetype
+- Snapshot VP trajectory analysis — when do winners separate from the field?
+
+### 🔲 Phase 4 — Machine Learning
+
+#### 4.1 — Endgame Win Classification
+Train a binary classifier (`winner = True/False`) on all 142 features to establish a full-information baseline. Candidate models: XGBoost, Random Forest, Logistic Regression. Primary output: **feature importance ranking** — which variables are the strongest predictors of winning? Hypotheses to test: does `starting_pip_score` dominate early, or do mid-game resource efficiency ratios (`income_per_turn`, `dev_card_efficiency`) carry more weight?
+
+#### 4.2 — Temporal Win Prediction (Early Oracle Model)
+Using only snapshot features available at 25%, 50%, and 75% of total turns — no end-game data — train a classifier to predict the winner at each checkpoint. This answers the core question: **at what point in a Catan game is the outcome statistically determined?** The 75%-snapshot model is the anchor; degradation in accuracy at 50% and 25% quantifies how much information is lost from earlier observation.
+
+#### 4.3 — Strategic Archetype Discovery (Unsupervised Clustering)
+Apply dimensionality reduction (UMAP) followed by clustering (HDBSCAN or k-means) on the resource and building feature space to discover natural **player archetypes** — e.g. city-rush builders, road-dominant expansion players, dev-card hoarders, port traders. Validate clusters against win rates to determine which archetypes outperform in standard play.
+
+#### 4.4 — Causal Feature Screening via Permutation Importance
+Beyond standard feature importance, apply **permutation-based Shapley value decomposition** (SHAP) to the trained win classifier to produce interpretable, game-theoretic explanations of individual predictions. Target outputs: which starting positions, mid-game pivots, and resource compositions most consistently explain winner separation from the field.
+
+#### 4.5 — Survival Analysis on Game Duration
+Model game duration (`total_turns`) using **Cox proportional hazards regression**, treating early elimination or decisive VP separation as the event of interest. This frames the question differently from classification: not just *who wins*, but *how quickly* certain strategic configurations close out a game.
+
+---
+
+## Citation
+```
+Catan-data/dataset (2025)
+43,947 anonymised 4-player Catan games
+https://github.com/Catan-data/dataset
+{
+  "data": {
+    "playerUserStates": [...],
+    "playOrder": [2, 5, 3, 1],
+    "gameSettings": {...},
+    "eventHistory": {
+      "events": [...],
+      "endGameState": {...},
+      "totalTurnCount": 69,
+      "initialState": {...}
+    }
+  }
+}
+```
+
+---
+
+## Repository Structure
+
+| File | Description |
+|---|---|
+| `jsonstructure.ipynb` | Exploration of raw JSON schema and event types |
+| `jsonextraction.ipynb` | Full extraction pipeline → 142 features per player-row |
+| `parquetcleaning.ipynb` | Cohesion checks, null handling, final cleaning |
+| `catan_complete.parquet` | Raw extracted dataset |
+| `catan_cleaned.parquet` | Final analysis-ready dataset |
+| `READMEextractiondata.md` | Full variable legend (142 columns) |
+
+---
+
+## Extraction Pipeline
+
+The extraction notebook parses every game JSON and produces a flat player-level dataset. The pipeline was built with strict empirical validation at every step — no assumptions were made about the data format without verification against the raw files.
+
+### Key extraction decisions and corrections
+
+**VP key mapping (corrected from source README):**
+
+| VP dict key | Field | Multiplier |
+|---|---|---|
+| 0 | Settlements | ×1 VP |
+| 1 | Cities | ×2 VP |
+| 2 | VP Dev Cards | ×1 VP |
+| 3 | Largest Army | ×2 VP |
+| 4 | Longest Road | ×2 VP |
+
+The original dataset README had keys 2/3/4 transposed. The correction was validated empirically: with the corrected multipliers, 121/132 winners reach the VP target with 0 false ties; the old mapping produced only 96/132 with 25 false ties.
+
+**Event type reference:**
+
+| Type | Description |
+|---|---|
+| 4 | Building placed (settlement/road/city) |
+| 20 | Development card played |
+| 21 | Year of Plenty picks |
+| 47 | Resource production (dice + setup) |
+| 49 | Robber moved |
+| 55 | Cards discarded on 7 |
+| 66 | Achievement claimed (Longest Road / Largest Army) |
+| 115 | Player-to-player trade |
+| 116 | Bank/port trade |
+
+**Resource enums:** 1=Brick, 2=Wool, 3=Grain, 4=Ore, 5=Lumber
+
+**Dev card enums:** 10/11=Knight, 12=Monopoly, 13=VP, 14=Road Building, 15=Year of Plenty
+
+**Board coordinates:** Hexes `(x, y)` · Corners `(x, y, z)` where z=0=up, z=1=down · Edge-to-corner adjacency derived empirically from 895 setup pairs (0 errors)
+
+---
+
+## Dataset Overview — 142 Features
+
+The cleaned dataset contains one row per player per game. Features are grouped into 11 sections:
+
+| Section | Columns | Description |
+|---|---|---|
+| Game Info | 0–3 | ID, timestamp, turns, duration |
+| Game Settings | 4–13 | VP target, player count, speed, ranked, karma |
+| Player Info | 14–19 | Color, bot flag, turn order |
+| End Game Results | 20–21 | Rank, winner |
+| Victory Points | 22–26 | Settlements, cities, VP cards, army, road (corrected key mapping) |
+| Activity Stats | 27–32 | Cards played/bought, trades proposed/completed, robber blocks |
+| Resource Stats | 33–44 | Income/loss breakdown by source (dice, trades, robbing, dev cards) |
+| Dice Stats | 45–55 | Roll frequency for each value 2–12 |
+| Resource Cards Drawn | 56–60 | Game-level bank draws per resource |
+| Dev Cards Drawn | 61–66 | Game-level dev card counts by type |
+| Building & Event Stats | 67–79 | Settlements/cities/roads built, trades, cards played, discards |
+| Starting Position | 80–90 | Corner IDs, pip score, resource access, road/city resource flags |
+| Engineered Features | 91–101 | VP total, efficiency ratios, income rank, VP rank |
+| Per-Player Resources | 102–119 | Per-resource dice production, bank trades, YoP, first-to flags |
+| Snapshot Features | 120–140 | Game state at 25/50/75% of turns: settlements, cities, LR, LA, VP, dev VP cards, lead flag |
+| Port Access | 141–142 | Distinct ports accessed, turn of first port access |
+
+Full variable legend with source notes, data types, and validation results: [`READMEextractiondata.md`](READMEextractiondata.md)
+
+---
+
+## Validation Summary
+
+All extractions were cross-validated against raw JSON across 132 games (474 player-rows):
+
+| Check | Result |
+|---|---|
+| VP key mapping (corrected) | 121/132 winners reach target · 0 false ties |
+| Activity & resource stats | 0 mismatches across all 474 rows |
+| Building event identity | 474/474 |
+| `player_X_total_from_bank` sum == `total_X_drawn` | 132/132 games · all 5 resources |
+| Longest Road snapshot vs end-game | 470/474 (99.2%) · 4 genuine tie-break edge cases |
+| Largest Army snapshot vs end-game | 474/474 (100%) |
+| `dev_vps` snapshot vs end-game `victoryPoints["2"]` | 400/400 games (100%) |
+| Port edge → corner mapping | 1188/1188 valid |
+| `successful_trades == events_player_trades` | 474/474 |
+
+### Known data quirks
+
+- **27 two-player games** (VP target=15, 11 won by resignation/timeout) — filter `max_players == 2` for standard analysis
+- **`rolling_income`** inconsistently includes starting resources across games (~12% of games) — use `player_X_drawn` columns for per-player dice production instead
+- **Game 134353330** — abandoned during setup, 2 null values for `starting_settlement_2`
+- **Dev card enum 10** — never appears; only enum 11 used for knights (dead code branch, no data impact)
+- **`proposed_trades`** counts all proposals including failed/rejected; `successful_trades` counts only completed player-to-player trades
+
+---
+
+## Roadmap
+
+### ✅ Phase 1 — Data Engineering (complete)
+- Raw JSON schema exploration
+- Full extraction pipeline (142 features)
+- Empirical validation of all fields against raw source
+- VP key correction
+- Mid-game snapshot reconstruction (25/50/75% of turns)
+- Per-player resource tracking
+- Port access features
+- Dev VP card tracking via `victoryPointsState`
+
+### ✅ Phase 2 — Dataset Cleaning (complete)
+- Cohesion audit (16 systematic checks + 9 deep dives)
+- Null handling and edge case documentation
+- Final parquet export (`catan_cleaned.parquet`)
+
+### 🔲 Phase 3 — Exploratory Analysis (next)
+- Win rate by turn order position
+- Starting pip score and resource diversity vs win rate
+- Port access timing and win correlation
+- Resource income distribution by player archetype
+- Snapshot VP trajectory analysis — when do winners separate from the field?
+
+### 🔲 Phase 4 — Machine Learning
+
+#### 4.1 — Endgame Win Classification
+Train a binary classifier (`winner = True/False`) on all 142 features to establish a full-information baseline. Candidate models: XGBoost, Random Forest, Logistic Regression. Primary output: **feature importance ranking** — which variables are the strongest predictors of winning? Hypotheses to test: does `starting_pip_score` dominate early, or do mid-game resource efficiency ratios (`income_per_turn`, `dev_card_efficiency`) carry more weight?
+
+#### 4.2 — Temporal Win Prediction (Early Oracle Model)
+Using only snapshot features available at 25%, 50%, and 75% of total turns — no end-game data — train a classifier to predict the winner at each checkpoint. This answers the core question: **at what point in a Catan game is the outcome statistically determined?** The 75%-snapshot model is the anchor; degradation in accuracy at 50% and 25% quantifies how much information is lost from earlier observation.
+
+#### 4.3 — Strategic Archetype Discovery (Unsupervised Clustering)
+Apply dimensionality reduction (UMAP) followed by clustering (HDBSCAN or k-means) on the resource and building feature space to discover natural **player archetypes** — e.g. city-rush builders, road-dominant expansion players, dev-card hoarders, port traders. Validate clusters against win rates to determine which archetypes outperform in standard play.
+
+#### 4.4 — Causal Feature Screening via Permutation Importance
+Beyond standard feature importance, apply **permutation-based Shapley value decomposition** (SHAP) to the trained win classifier to produce interpretable, game-theoretic explanations of individual predictions. Target outputs: which starting positions, mid-game pivots, and resource compositions most consistently explain winner separation from the field.
+
+#### 4.5 — Survival Analysis on Game Duration
+Model game duration (`total_turns`) using **Cox proportional hazards regression**, treating early elimination or decisive VP separation as the event of interest. This frames the question differently from classification: not just *who wins*, but *how quickly* certain strategic configurations close out a game.
+
+---
+
+## Citation
+```
+Catan-data/dataset (2025)
+43,947 anonymised 4-player Catan games
+https://github.com/Catan-data/dataset
+{
+  "data": {
+    "playerUserStates": [...],
+    "playOrder": [2, 5, 3, 1],
+    "gameSettings": {...},
+    "eventHistory": {
+      "events": [...],
+      "endGameState": {...},
+      "totalTurnCount": 69,
+      "initialState": {...}
+    }
+  }
+}
+```
+
+---
+
+## Repository Structure
+
+| File | Description |
+|---|---|
+| `jsonstructure.ipynb` | Exploration of raw JSON schema and event types |
+| `jsonextraction.ipynb` | Full extraction pipeline → 142 features per player-row |
+| `parquetcleaning.ipynb` | Cohesion checks, null handling, final cleaning |
+| `catan_complete.parquet` | Raw extracted dataset |
+| `catan_cleaned.parquet` | Final analysis-ready dataset |
+| `READMEextractiondata.md` | Full variable legend (142 columns) |
+
+---
+
+## Extraction Pipeline
+
+The extraction notebook parses every game JSON and produces a flat player-level dataset. The pipeline was built with strict empirical validation at every step — no assumptions were made about the data format without verification against the raw files.
+
+### Key extraction decisions and corrections
+
+**VP key mapping (corrected from source README):**
+
+| VP dict key | Field | Multiplier |
+|---|---|---|
+| 0 | Settlements | ×1 VP |
+| 1 | Cities | ×2 VP |
+| 2 | VP Dev Cards | ×1 VP |
+| 3 | Largest Army | ×2 VP |
+| 4 | Longest Road | ×2 VP |
+
+The original dataset README had keys 2/3/4 transposed. The correction was validated empirically: with the corrected multipliers, 121/132 winners reach the VP target with 0 false ties; the old mapping produced only 96/132 with 25 false ties.
+
+**Event type reference:**
+
+| Type | Description |
+|---|---|
+| 4 | Building placed (settlement/road/city) |
+| 20 | Development card played |
+| 21 | Year of Plenty picks |
+| 47 | Resource production (dice + setup) |
+| 49 | Robber moved |
+| 55 | Cards discarded on 7 |
+| 66 | Achievement claimed (Longest Road / Largest Army) |
+| 115 | Player-to-player trade |
+| 116 | Bank/port trade |
+
+**Resource enums:** 1=Brick, 2=Wool, 3=Grain, 4=Ore, 5=Lumber
+
+**Dev card enums:** 10/11=Knight, 12=Monopoly, 13=VP, 14=Road Building, 15=Year of Plenty
+
+**Board coordinates:** Hexes `(x, y)` · Corners `(x, y, z)` where z=0=up, z=1=down · Edge-to-corner adjacency derived empirically from 895 setup pairs (0 errors)
+
+---
+
+## Dataset Overview — 142 Features
+
+The cleaned dataset contains one row per player per game. Features are grouped into 11 sections:
+
+| Section | Columns | Description |
+|---|---|---|
+| Game Info | 0–3 | ID, timestamp, turns, duration |
+| Game Settings | 4–13 | VP target, player count, speed, ranked, karma |
+| Player Info | 14–19 | Color, bot flag, turn order |
+| End Game Results | 20–21 | Rank, winner |
+| Victory Points | 22–26 | Settlements, cities, VP cards, army, road (corrected key mapping) |
+| Activity Stats | 27–32 | Cards played/bought, trades proposed/completed, robber blocks |
+| Resource Stats | 33–44 | Income/loss breakdown by source (dice, trades, robbing, dev cards) |
+| Dice Stats | 45–55 | Roll frequency for each value 2–12 |
+| Resource Cards Drawn | 56–60 | Game-level bank draws per resource |
+| Dev Cards Drawn | 61–66 | Game-level dev card counts by type |
+| Building & Event Stats | 67–79 | Settlements/cities/roads built, trades, cards played, discards |
+| Starting Position | 80–90 | Corner IDs, pip score, resource access, road/city resource flags |
+| Engineered Features | 91–101 | VP total, efficiency ratios, income rank, VP rank |
+| Per-Player Resources | 102–119 | Per-resource dice production, bank trades, YoP, first-to flags |
+| Snapshot Features | 120–140 | Game state at 25/50/75% of turns: settlements, cities, LR, LA, VP, dev VP cards, lead flag |
+| Port Access | 141–142 | Distinct ports accessed, turn of first port access |
+
+Full variable legend with source notes, data types, and validation results: [`READMEextractiondata.md`](READMEextractiondata.md)
+
+---
+
+## Validation Summary
+
+All extractions were cross-validated against raw JSON across 132 games (474 player-rows):
+
+| Check | Result |
+|---|---|
+| VP key mapping (corrected) | 121/132 winners reach target · 0 false ties |
+| Activity & resource stats | 0 mismatches across all 474 rows |
+| Building event identity | 474/474 |
+| `player_X_total_from_bank` sum == `total_X_drawn` | 132/132 games · all 5 resources |
+| Longest Road snapshot vs end-game | 470/474 (99.2%) · 4 genuine tie-break edge cases |
+| Largest Army snapshot vs end-game | 474/474 (100%) |
+| `dev_vps` snapshot vs end-game `victoryPoints["2"]` | 400/400 games (100%) |
+| Port edge → corner mapping | 1188/1188 valid |
+| `successful_trades == events_player_trades` | 474/474 |
+
+### Known data quirks
+
+- **27 two-player games** (VP target=15, 11 won by resignation/timeout) — filter `max_players == 2` for standard analysis
+- **`rolling_income`** inconsistently includes starting resources across games (~12% of games) — use `player_X_drawn` columns for per-player dice production instead
+- **Game 134353330** — abandoned during setup, 2 null values for `starting_settlement_2`
+- **Dev card enum 10** — never appears; only enum 11 used for knights (dead code branch, no data impact)
+- **`proposed_trades`** counts all proposals including failed/rejected; `successful_trades` counts only completed player-to-player trades
+
+---
+
+## Roadmap
+
+### ✅ Phase 1 — Data Engineering (complete)
+- Raw JSON schema exploration
+- Full extraction pipeline (142 features)
+- Empirical validation of all fields against raw source
+- VP key correction
+- Mid-game snapshot reconstruction (25/50/75% of turns)
+- Per-player resource tracking
+- Port access features
+- Dev VP card tracking via `victoryPointsState`
+
+### ✅ Phase 2 — Dataset Cleaning (complete)
+- Cohesion audit (16 systematic checks + 9 deep dives)
+- Null handling and edge case documentation
+- Final parquet export (`catan_cleaned.parquet`)
+
+### 🔲 Phase 3 — Exploratory Analysis (next)
+- Win rate by turn order position
+- Starting pip score and resource diversity vs win rate
+- Port access timing and win correlation
+- Resource income distribution by player archetype
+- Snapshot VP trajectory analysis — when do winners separate from the field?
+
+### 🔲 Phase 4 — Machine Learning
+
+#### 4.1 — Endgame Win Classification
+Train a binary classifier (`winner = True/False`) on all 142 features to establish a full-information baseline. Candidate models: XGBoost, Random Forest, Logistic Regression. Primary output: **feature importance ranking** — which variables are the strongest predictors of winning? Hypotheses to test: does `starting_pip_score` dominate early, or do mid-game resource efficiency ratios (`income_per_turn`, `dev_card_efficiency`) carry more weight?
+
+#### 4.2 — Temporal Win Prediction (Early Oracle Model)
+Using only snapshot features available at 25%, 50%, and 75% of total turns — no end-game data — train a classifier to predict the winner at each checkpoint. This answers the core question: **at what point in a Catan game is the outcome statistically determined?** The 75%-snapshot model is the anchor; degradation in accuracy at 50% and 25% quantifies how much information is lost from earlier observation.
+
+#### 4.3 — Strategic Archetype Discovery (Unsupervised Clustering)
+Apply dimensionality reduction (UMAP) followed by clustering (HDBSCAN or k-means) on the resource and building feature space to discover natural **player archetypes** — e.g. city-rush builders, road-dominant expansion players, dev-card hoarders, port traders. Validate clusters against win rates to determine which archetypes outperform in standard play.
+
+#### 4.4 — Causal Feature Screening via Permutation Importance
+Beyond standard feature importance, apply **permutation-based Shapley value decomposition** (SHAP) to the trained win classifier to produce interpretable, game-theoretic explanations of individual predictions. Target outputs: which starting positions, mid-game pivots, and resource compositions most consistently explain winner separation from the field.
+
+#### 4.5 — Survival Analysis on Game Duration
+Model game duration (`total_turns`) using **Cox proportional hazards regression**, treating early elimination or decisive VP separation as the event of interest. This frames the question differently from classification: not just *who wins*, but *how quickly* certain strategic configurations close out a game.
+
+---
+
+## Citation
+```
+Catan-data/dataset (2025)
+43,947 anonymised 4-player Catan games
+https://github.com/Catan-data/dataset{
+  "data": {
+    "playerUserStates": [...],
+    "playOrder": [2, 5, 3, 1],
+    "gameSettings": {...},
+    "eventHistory": {
+      "events": [...],
+      "endGameState": {...},
+      "totalTurnCount": 69,
+      "initialState": {...}
+    }
+  }
+}
+```
+
+---
+
+## Repository Structure
+
+| File | Description |
+|---|---|
+| `jsonstructure.ipynb` | Exploration of raw JSON schema and event types |
+| `jsonextraction.ipynb` | Full extraction pipeline → 142 features per player-row |
+| `parquetcleaning.ipynb` | Cohesion checks, null handling, final cleaning |
+| `catan_complete.parquet` | Raw extracted dataset |
+| `catan_cleaned.parquet` | Final analysis-ready dataset |
+| `READMEextractiondata.md` | Full variable legend (142 columns) |
+
+---
+
+## Extraction Pipeline
+
+The extraction notebook parses every game JSON and produces a flat player-level dataset. The pipeline was built with strict empirical validation at every step — no assumptions were made about the data format without verification against the raw files.
+
+### Key extraction decisions and corrections
+
+**VP key mapping (corrected from source README):**
+
+| VP dict key | Field | Multiplier |
+|---|---|---|
+| 0 | Settlements | ×1 VP |
+| 1 | Cities | ×2 VP |
+| 2 | VP Dev Cards | ×1 VP |
+| 3 | Largest Army | ×2 VP |
+| 4 | Longest Road | ×2 VP |
+
+The original dataset README had keys 2/3/4 transposed. The correction was validated empirically: with the corrected multipliers, 121/132 winners reach the VP target with 0 false ties; the old mapping produced only 96/132 with 25 false ties.
+
+**Event type reference:**
+
+| Type | Description |
+|---|---|
+| 4 | Building placed (settlement/road/city) |
+| 20 | Development card played |
+| 21 | Year of Plenty picks |
+| 47 | Resource production (dice + setup) |
+| 49 | Robber moved |
+| 55 | Cards discarded on 7 |
+| 66 | Achievement claimed (Longest Road / Largest Army) |
+| 115 | Player-to-player trade |
+| 116 | Bank/port trade |
+
+**Resource enums:** 1=Brick, 2=Wool, 3=Grain, 4=Ore, 5=Lumber
+
+**Dev card enums:** 10/11=Knight, 12=Monopoly, 13=VP, 14=Road Building, 15=Year of Plenty
+
+**Board coordinates:** Hexes `(x, y)` · Corners `(x, y, z)` where z=0=up, z=1=down · Edge-to-corner adjacency derived empirically from 895 setup pairs (0 errors)
+
+---
+
+## Dataset Overview — 142 Features
+
+The cleaned dataset contains one row per player per game. Features are grouped into 11 sections:
+
+| Section | Columns | Description |
+|---|---|---|
+| Game Info | 0–3 | ID, timestamp, turns, duration |
+| Game Settings | 4–13 | VP target, player count, speed, ranked, karma |
+| Player Info | 14–19 | Color, bot flag, turn order |
+| End Game Results | 20–21 | Rank, winner |
+| Victory Points | 22–26 | Settlements, cities, VP cards, army, road (corrected key mapping) |
+| Activity Stats | 27–32 | Cards played/bought, trades proposed/completed, robber blocks |
+| Resource Stats | 33–44 | Income/loss breakdown by source (dice, trades, robbing, dev cards) |
+| Dice Stats | 45–55 | Roll frequency for each value 2–12 |
+| Resource Cards Drawn | 56–60 | Game-level bank draws per resource |
+| Dev Cards Drawn | 61–66 | Game-level dev card counts by type |
+| Building & Event Stats | 67–79 | Settlements/cities/roads built, trades, cards played, discards |
+| Starting Position | 80–90 | Corner IDs, pip score, resource access, road/city resource flags |
+| Engineered Features | 91–101 | VP total, efficiency ratios, income rank, VP rank |
+| Per-Player Resources | 102–119 | Per-resource dice production, bank trades, YoP, first-to flags |
+| Snapshot Features | 120–140 | Game state at 25/50/75% of turns: settlements, cities, LR, LA, VP, dev VP cards, lead flag |
+| Port Access | 141–142 | Distinct ports accessed, turn of first port access |
+
+Full variable legend with source notes, data types, and validation results: [`READMEextractiondata.md`](READMEextractiondata.md)
+
+---
+
+## Validation Summary
+
+All extractions were cross-validated against raw JSON across 132 games (474 player-rows):
+
+| Check | Result |
+|---|---|
+| VP key mapping (corrected) | 121/132 winners reach target · 0 false ties |
+| Activity & resource stats | 0 mismatches across all 474 rows |
+| Building event identity | 474/474 |
+| `player_X_total_from_bank` sum == `total_X_drawn` | 132/132 games · all 5 resources |
+| Longest Road snapshot vs end-game | 470/474 (99.2%) · 4 genuine tie-break edge cases |
+| Largest Army snapshot vs end-game | 474/474 (100%) |
+| `dev_vps` snapshot vs end-game `victoryPoints["2"]` | 400/400 games (100%) |
+| Port edge → corner mapping | 1188/1188 valid |
+| `successful_trades == events_player_trades` | 474/474 |
+
+### Known data quirks
+
+- **27 two-player games** (VP target=15, 11 won by resignation/timeout) — filter `max_players == 2` for standard analysis
+- **`rolling_income`** inconsistently includes starting resources across games (~12% of games) — use `player_X_drawn` columns for per-player dice production instead
+- **Game 134353330** — abandoned during setup, 2 null values for `starting_settlement_2`
+- **Dev card enum 10** — never appears; only enum 11 used for knights (dead code branch, no data impact)
+- **`proposed_trades`** counts all proposals including failed/rejected; `successful_trades` counts only completed player-to-player trades
+
+---
+
+## Roadmap
+
+### ✅ Phase 1 — Data Engineering (complete)
+- Raw JSON schema exploration
+- Full extraction pipeline (142 features)
+- Empirical validation of all fields against raw source
+- VP key correction
+- Mid-game snapshot reconstruction (25/50/75% of turns)
+- Per-player resource tracking
+- Port access features
+- Dev VP card tracking via `victoryPointsState`
+
+### ✅ Phase 2 — Dataset Cleaning (complete)
+- Cohesion audit (16 systematic checks + 9 deep dives)
+- Null handling and edge case documentation
+- Final parquet export (`catan_cleaned.parquet`)
+
+### 🔲 Phase 3 — Exploratory Analysis (next)
+- Win rate by turn order position
+- Starting pip score and resource diversity vs win rate
+- Port access timing and win correlation
+- Resource income distribution by player archetype
+- Snapshot VP trajectory analysis — when do winners separate from the field?
+
+### 🔲 Phase 4 — Machine Learning
+
+#### 4.1 — Endgame Win Classification
+Train a binary classifier (`winner = True/False`) on all 142 features to establish a full-information baseline. Candidate models: XGBoost, Random Forest, Logistic Regression. Primary output: **feature importance ranking** — which variables are the strongest predictors of winning? Hypotheses to test: does `starting_pip_score` dominate early, or do mid-game resource efficiency ratios (`income_per_turn`, `dev_card_efficiency`) carry more weight?
+
+#### 4.2 — Temporal Win Prediction (Early Oracle Model)
+Using only snapshot features available at 25%, 50%, and 75% of total turns — no end-game data — train a classifier to predict the winner at each checkpoint. This answers the core question: **at what point in a Catan game is the outcome statistically determined?** The 75%-snapshot model is the anchor; degradation in accuracy at 50% and 25% quantifies how much information is lost from earlier observation.
+
+#### 4.3 — Strategic Archetype Discovery (Unsupervised Clustering)
+Apply dimensionality reduction (UMAP) followed by clustering (HDBSCAN or k-means) on the resource and building feature space to discover natural **player archetypes** — e.g. city-rush builders, road-dominant expansion players, dev-card hoarders, port traders. Validate clusters against win rates to determine which archetypes outperform in standard play.
+
+#### 4.4 — Causal Feature Screening via Permutation Importance
+Beyond standard feature importance, apply **permutation-based Shapley value decomposition** (SHAP) to the trained win classifier to produce interpretable, game-theoretic explanations of individual predictions. Target outputs: which starting positions, mid-game pivots, and resource compositions most consistently explain winner separation from the field.
+
+#### 4.5 — Survival Analysis on Game Duration
+Model game duration (`total_turns`) using **Cox proportional hazards regression**, treating early elimination or decisive VP separation as the event of interest. This frames the question differently from classification: not just *who wins*, but *how quickly* certain strategic configurations close out a game.
+
+---
+
+## Citation
+```
+Catan-data/dataset (2025)
+43,947 anonymised 4-player Catan games
+https://github.com/Catan-data/dataset
+
+License
+Dataset provided for research and educational purposes only per Catan-data/dataset terms. Analysis code in this repository is MIT licensed.
