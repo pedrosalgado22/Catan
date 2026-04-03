@@ -26,7 +26,7 @@ The project is structured around three interconnected goals:
 | `jsonextraction.ipynb` | Full extraction pipeline — 147 variables per player per game |
 | `parquetcleaning.ipynb` | 66-check coherence audit, validation, and cleaning |
 | `catan_50model.ipynb` | EDA, feature engineering, and winner prediction at 50% game completion |
-| `catan_75model.ipynb` | Winner prediction at 75% — evolution checkpoint with advanced feature engineering *(coming soon)* |
+| `catan_75model.ipynb` | Winner prediction at 75% — evolution checkpoint with advanced feature engineering |
 | `catan_100model.ipynb` | End-game feature attribution — what variables most predict winning |
 | `catan_complete.parquet` | Full extracted dataset — all 147 engineered variables |
 | `catan_cleaned.parquet` | Final clean dataset ready for analysis |
@@ -63,7 +63,7 @@ Each row represents **one player in one game**. The final clean dataset contains
 
 ### Variables (147)
 
-The **Level** column indicates whether a variable is identical for all four players in a game (Game) or varies per player (Player). This was validated empirically on both a 200-game random sample and the full dataset. Variables marked with * are technically player-level in definition but are empirically all-zero across the entire clean dataset (see notes below table).
+The **Level** column indicates whether a variable is identical for all four players in a game (Game) or varies per player (Player). This was validated empirically on both a 200-game random sample and the full dataset of 161,604 rows across 40,413 games, checking what percentage of games have a constant value across all four players for each column. Variables marked with `*` are player-level by definition but are empirically all-zero across the entire clean dataset — see notes below the table.
 
 | # | Variable | Description | Level |
 |---|---|---|---|
@@ -159,19 +159,19 @@ The **Level** column indicates whether a variable is identical for all four play
 | 90 | `has_road_resources` | Has both lumber AND brick at start (bool) | Player |
 | 91 | `has_city_resources` | Has both ore AND grain at start (bool) | Player |
 | 92 | `vp_total` | settlements×1 + cities×2 + vp_cards×1 + army×2 + road×2 | Player |
-| 93 | `achieved_largest_army` | Player held Largest Army at game end (bool) — empirically identical to `vp_largest_army` in clean dataset; see note | Player |
-| 94 | `achieved_longest_road` | Player held Longest Road at game end (bool) — empirically identical to `vp_longest_road` in clean dataset; see note | Player |
+| 93 | `achieved_largest_army` | Player held Largest Army at game end (bool) — empirically identical to `vp_largest_army` in clean dataset; see note below | Player |
+| 94 | `achieved_longest_road` | Player held Longest Road at game end (bool) — empirically identical to `vp_longest_road` in clean dataset; see note below | Player |
 | 95 | `dev_card_efficiency` | `dev_cards_used / dev_cards_bought` (ratio 0–1) | Player |
 | 96 | `trade_success_rate` | `successful_trades / proposed_trades` (ratio 0–1) | Player |
-| 97 | `seven_ratio` | `dice_count_7 / total_dice_rolls` (robber roll frequency) | Game |
+| 97 | `seven_ratio` | `dice_count_7 / total_dice_rolls` (robber roll frequency) — game-level because dice are shared | Game |
 | 98 | `income_per_turn` | `total_resource_income / total_turns` | Player |
 | 99 | `vp_per_turn` | `vp_total / total_turns` (scoring pace) | Player |
-| 100 | `resources_per_city` | `rolling_income / (vp_cities + 1)` (city efficiency) | Player |
+| 100 | `resources_per_city` | `rolling_income / (vp_cities + 1)` — excluded from 100% model; see leakage note | Player |
 | 101 | `income_rank_in_game` | Rank by `total_resource_income` within game (1=highest) | Player |
 | 102 | `vp_rank_in_game` | Rank by `vp_total` within game (1=highest) | Player |
 | 103 | `starting_pip_score_1` | Pip score of first starting settlement | Player |
 | 104 | `starting_pip_score_2` | Pip score of second starting settlement | Player |
-| 105 | `first_to_city` | First player in game to build a city (bool). Derived from `events_first_city_turn`: lowest non-(−1) value per game. | Player |
+| 105 | `first_to_city` | First player in game to build a city (bool) — derived from `events_first_city_turn`: lowest non-(−1) value per game | Player |
 | 106 | `player_brick_drawn` | Brick from dice rolls + starting settlements (type 47 events) | Player |
 | 107 | `player_wool_drawn` | Wool from dice rolls + starting settlements | Player |
 | 108 | `player_grain_drawn` | Grain from dice rolls + starting settlements | Player |
@@ -191,9 +191,9 @@ The **Level** column indicates whether a variable is identical for all four play
 | 122 | `first_to_largest_army` | First player to claim Largest Army (bool) — type 66 events | Player |
 | 123 | `settlements_at_25pct` | Active settlements at 25% of game (net of city upgrades) | Player |
 | 124 | `cities_at_25pct` | Cities on board at 25% | Player |
-| 125 | `has_longest_road_at_25pct` | Holds Longest Road at 25% (bool) — all-zero in practice* | Player* |
-| 126 | `has_largest_army_at_25pct` | Holds Largest Army at 25% (bool) — all-zero in practice* | Player* |
-| 127 | `dev_vps_at_25pct` | VP dev cards held at 25% of game (`victoryPointsState` key `"2"`) | Player |
+| 125 | `has_longest_road_at_25pct` | Holds Longest Road at 25% (bool) — near-zero variance in practice* | Player* |
+| 126 | `has_largest_army_at_25pct` | Holds Largest Army at 25% (bool) — near-zero variance in practice* | Player* |
+| 127 | `dev_vps_at_25pct` | VP dev cards held at 25% (`victoryPointsState` key `"2"`) | Player |
 | 128 | `vp_at_25pct` | VP at 25%: settlements+cities+LR+LA+dev_vps | Player |
 | 129 | `is_leading_at_25pct` | Highest VP at 25% (bool; ties → both True) | Player |
 | 130 | `settlements_at_50pct` | Active settlements at 50% | Player |
@@ -217,33 +217,33 @@ The **Level** column indicates whether a variable is identical for all four play
 
 **Notes on specific variables:**
 
-`seven_ratio` is game-level because it is computed from `dice_count_7 / total_dice_rolls` — dice rolls are shared across all players in a game, so all four players in the same game hold the same value.
+`seven_ratio` is game-level because it is computed from `dice_count_7 / total_dice_rolls` — dice rolls are shared across all players in a game.
 
-`has_largest_army_at_25pct` and `has_longest_road_at_25pct` are technically player-level by definition but are empirically all-zero across the entire clean dataset — in 100% of games checked, no player has claimed either achievement by the 25% game mark. Validated on both a 200-game sample and the full 161,604-row dataset.
+`has_largest_army_at_25pct` and `has_longest_road_at_25pct` are technically player-level by definition but are empirically near-zero across the entire clean dataset — variance of 0.000023 and 0.000348 respectively, confirmed across the full 161,604-row dataset. No player claims either achievement by the 25% mark in virtually any game. Both are noise and could be removed without performance impact.
 
-`achieved_largest_army` and `achieved_longest_road` were engineered as "ever held at any point" flags but validated on the full dataset: 0 cases where `achieved_longest_road = 1` and `vp_longest_road = 0`, and 0 cases where `achieved_largest_army = 1` and `vp_largest_army = 0`. In the clean dataset these are functionally end-game holder flags, not ever-held flags.
+`achieved_largest_army` and `achieved_longest_road` were engineered as "ever held at any point" flags but validated on the full dataset: 0 cases where `achieved_longest_road = 1` and `vp_longest_road = 0`, and 0 cases where `achieved_largest_army = 1` and `vp_largest_army = 0`. In the clean dataset these are functionally end-game holder flags, not ever-held flags. A player who claimed and then lost either achievement would show achieved=1, vp=0, but this does not occur.
 
-Several game settings variables are constant across the entire dataset after cleaning: `victory_points_to_win` always 10, `max_players` always 4, `friendly_robber` always False, `karma_active` always True, `card_discard_limit` always 7, `is_bot` always False, `gold_income` always 0. Retained for documentation completeness.
+Several game settings variables are constant across the entire dataset after cleaning: `victory_points_to_win` always 10, `max_players` always 4, `friendly_robber` always False, `karma_active` always True, `card_discard_limit` always 7, `is_bot` always False, `gold_income` always 0. Retained for completeness.
 
 **VP formula** across all snapshots and end game: `settlements×1 + cities×2 + longest_road×2 + largest_army×2 + dev_vp_cards×1`.
 
-**Starting position pip scores** follow standard Catan probabilities (6/8 = 5 pips, 5/9 = 4, 4/10 = 3, 3/11 = 2, 2/12 = 1, 7 = 0). Corner adjacency geometry uses (x, y, z) coordinates: z=0 (up corner) adjacent to tiles (x,y), (x+1,y), (x,y+1); z=1 (down corner) to (x,y), (x−1,y+1), (x,y+1). Individual pip scores per settlement computed separately and merged back.
+**Starting position pip scores** follow standard Catan probabilities (6/8 = 5 pips, 5/9 = 4, 4/10 = 3, 3/11 = 2, 2/12 = 1, 7 = 0). Corner adjacency geometry uses (x, y, z): z=0 (up corner) adjacent to (x,y), (x+1,y), (x,y+1); z=1 (down corner) adjacent to (x,y), (x−1,y+1), (x,y+1). Individual pip scores per settlement computed separately and merged back.
 
-**Snapshot computation** fires at `completedTurns ≥ floor(totalTurns × pct)` via full event log replay. Longest Road uses DFS on each player's road adjacency graph — opponent settlements block the chain, ≥5 roads required; validated 99.2% vs end-game (4 mismatches are genuine tie-break edge cases). Largest Army requires ≥3 knights AND strictly more than all other players; first-claimer-retains-on-tie; validated 100% vs end-game. VP dev cards tracked via `victoryPointsState` key "2" — reflects server-side count as cards are bought, not when revealed; monotonically non-decreasing; validated 100% against end-game values.
+**Snapshot computation** fires at `completedTurns ≥ floor(totalTurns × pct)` via full event log replay. Longest Road: DFS on each player's road adjacency graph, opponent settlements block the chain, ≥5 roads required, validated 99.2% vs end-game. Largest Army: ≥3 knights AND strictly more than all other players, first-claimer-retains-on-tie, validated 100% vs end-game. VP dev cards tracked via `victoryPointsState` key "2" — server-side count as cards are bought, not when revealed; monotonically non-decreasing; validated 100% against end-game values.
 
-**Port access** sourced from `portEdgeStates` in `initialState.mapState`. 9 ports per game: 4× generic 3:1, one each of brick/grain/ore/lumber/wool 2:1. Port edges mapped to 2 endpoint corners via `edge_to_corners` — adjacency rules derived empirically from 895 setup pairs with 0 errors. Validated: 1,188/1,188 port edges map to valid corner IDs.
+**Port access** sourced from `portEdgeStates` in `initialState.mapState`. 9 ports per game: 4× generic 3:1, one each of brick/grain/ore/lumber/wool 2:1. Port edges mapped to 2 endpoint corners via `edge_to_corners` — adjacency rules derived empirically from 895 setup pairs with 0 errors. 1,188/1,188 port edges validated.
 
 ### Known Data Quirks
 
 - **`rolling_income` inconsistency:** 88% of players: diff = +3 vs `player_X_drawn`; 12%: diff = 0. Server-version difference in the source dataset, not a code bug.
-- **`player_X_drawn` naming:** Only covers dice production + starting resources (type 47 events). The gap with `total_X_drawn` is fully explained by type 116 (bank/port trades) + type 21 (Year of Plenty) events.
-- **Dev card enum 10:** Never appears in this dataset — only enum 11 is used for knights. Dead code but harmless.
-- **Dev card label swap:** Enums 12 and 13 mislabelled in source. Standard deck has 5 VP cards and 2 monopoly cards but raw counts were reversed, and `events_monopoly_played` was always 0 (monopoly used privately, not broadcast). Column names swapped to correct.
-- **VP key swap:** Source dataset README had VP dictionary keys 2/3/4 swapped. Identified empirically — 121/132 winners reach the target with the corrected mapping vs. 0 with the original — corrected during extraction and validated throughout.
+- **`player_X_drawn` naming:** Only covers dice production + starting resources (type 47 events). The gap with `total_X_drawn` is fully explained by type 116 + type 21 events.
+- **Dev card enum 10:** Never appears — only enum 11 is used for knights. Dead code but harmless.
+- **Dev card label swap:** Enums 12 and 13 mislabelled in source. Standard deck has 5 VP cards and 2 monopoly cards but raw counts were reversed, and `events_monopoly_played` was always 0. Column names swapped to correct.
+- **VP key swap:** Source dataset README had VP dictionary keys 2/3/4 swapped. Identified empirically — 121/132 winners reach the target with the corrected mapping vs. 0 with the original.
 - **Game 134353330:** Abandoned during setup. Both players have `starting_settlement_2 = null` — the only 2 null values in the full dataset.
-- **`events_settlements_built` can exceed 5:** Correct per Catan rules — settlements return to supply on city upgrade and can be re-placed. Max observed: 9.
-- **Dice rolls vs. total turns:** 4-player games consistently show diff = −8 (8 setup turns, no dice). Six games show diff = −9, likely a disconnect/reconnect turn. Not a code bug.
-- **35 unparsed event types:** Mostly UI and state sync events with no relevance to the feature set. No extracted data is lost.
+- **`events_settlements_built` can exceed 5:** Correct per Catan rules — settlements return to supply on city upgrade. Max observed: 9.
+- **Dice rolls vs. total turns:** 4-player games consistently show diff = −8 (8 setup turns, no dice). Six games show diff = −9, likely a disconnect/reconnect turn.
+- **35 unparsed event types:** Mostly UI and state sync events. No extracted data is lost.
 
 ### Validation Summary
 
@@ -253,7 +253,7 @@ Several game settings variables are constant across the entire dataset after cle
 | Building identity: `events_settlements_built == vp_settlements + events_cities_built` | 474/474 |
 | `successful_trades == events_player_trades` | 474/474 |
 | `player_X_total_from_bank` sum == `total_X_drawn` per game (all 5 resources) | 132/132 games |
-| Snapshot Longest Road vs. end-game | 470/474 (99.2%; 4 tie-break edge cases) |
+| Snapshot Longest Road vs. end-game | 470/474 (99.2%; 4 genuine tie-break edge cases) |
 | Snapshot Largest Army vs. end-game | 474/474 (100%) |
 | `achieved_longest_road` vs `vp_longest_road` mismatches | 0 across full dataset (161,604 rows) |
 | `achieved_largest_army` vs `vp_largest_army` mismatches | 0 across full dataset (161,604 rows) |
@@ -270,7 +270,7 @@ Several game settings variables are constant across the entire dataset after cle
 
 ### Stage 1 — JSON Schema Exploration (`jsonstructure.ipynb`)
 
-Before extraction, the raw JSON structure was fully mapped and documented: the nested hierarchy of `playerUserStates`, `playOrder`, `gameSettings`, and `eventHistory`; all event type codes and their meanings; piece enums (road, settlement, city); resource enums (brick, wool, grain, ore, lumber); dev card enums; board coordinate systems (hex, corner, edge); VP dictionary structure; and pip values per dice number. This stage exists purely as a reference and schema map — no data is produced.
+Before extraction, the raw JSON structure was fully mapped and documented: the nested hierarchy of `playerUserStates`, `playOrder`, `gameSettings`, and `eventHistory`; all event type codes and their meanings; piece enums (road, settlement, city); resource enums (brick, wool, grain, ore, lumber); dev card enums; board coordinate systems (hex, corner, edge); VP dictionary structure; and pip values per dice number. This stage is purely a reference and schema map — no data is produced.
 
 ---
 
@@ -296,7 +296,7 @@ Per-player engineered features (dev card efficiency, trade success rate, seven r
 
 **66 distinct coherence checks** spanning: data quality and missingness, resource income tracking, VP progression and snapshot monotonicity, achievement validity, building constraints, dev card constraints, income breakdown identity, game completion and winner consistency, game settings consistency, starting position validity, VP snapshot reconstruction at all three horizons, gameplay boundary constraints, data label validation (where the monopoly/VP label swap was caught and corrected), and feature engineering validity.
 
-Filtering applied: `victory_points_to_win ≠ 10` or `max_players ≠ 4`, `friendly_robber = True`, `karma_active = False`, `card_discard_limit ≠ 7`, any bot player, `gold_income > 0`, two-player games, `rolling_income` vs. player resource drawn difference outside [0, −3], and anomalous game states from snapshot and building violations. Nothing silently dropped — all criteria documented with counts.
+Filtering: `victory_points_to_win ≠ 10` or `max_players ≠ 4`, `friendly_robber = True`, `karma_active = False`, `card_discard_limit ≠ 7`, any bot player, `gold_income > 0`, two-player games, `rolling_income` vs. resource drawn difference outside [0, −3], and anomalous game states from snapshot and building violations. Nothing silently dropped.
 
 Two features engineered during cleaning: `has_port_access_at_50` and `first_to_city_at_50`.
 
@@ -306,15 +306,15 @@ Two features engineered during cleaning: `has_port_access_at_50` and `first_to_c
 
 > Standard accuracy, precision, and recall are the wrong tools here and this is worth stating clearly before any model results.
 
-The class imbalance is structural and unavoidable — 3 losers per winner per game. A model predicting every player as a loser achieves ~75% row-level accuracy with zero useful information.
+The class imbalance is structural — 3 losers per winner per game. A model predicting every player as a loser achieves ~75% row-level accuracy with zero useful information.
 
-**The metric used throughout this project is game-level accuracy.** For every `game_id`, the model is forced to make exactly one and only one winner prediction — it assigns a predicted probability of winning to each of the four players, then picks the highest as its prediction. If that player is the actual winner, the game scores 1. A custom `strict_game_top1_scorer` function implements this and is passed directly into all `RandomizedSearchCV` and `cross_val_score` calls. The models are tuned against this metric, not row-level accuracy.
+**The metric used throughout this project is game-level accuracy.** For every `game_id`, the model is forced to make exactly one and only one winner prediction — it assigns a predicted probability of winning to each of the four players, then picks the highest as its prediction. If that player is the actual winner, the game scores 1. A custom `strict_game_top1_scorer` implements this and is passed directly into all `RandomizedSearchCV` and `cross_val_score` calls. The models are tuned and evaluated against this metric, not row-level accuracy.
 
-The models function as **within-game rankers** — the goal is consistently placing the true winner at the top of the probability ordering within each group of four players, not crossing any absolute threshold. Row-level precision, recall, and F1 are computed separately for diagnostic purposes only.
+The models function as **within-game rankers** — the goal is consistently placing the true winner at the top of the probability ordering within each group of four players, not crossing any absolute threshold. Row-level precision, recall, and F1 are computed separately for diagnostics only.
 
 ### Confusion Matrices
 
-Because the models almost never assign `winner = 1` at the row level due to the ranker mechanism (recall ≈ 0.02 in the 50% model), standard confusion matrices look unusual — near-empty true positive cell, which is structurally expected and not a broken model. The confusion matrix structure is interesting precisely because it reveals the probability compression happening internally, and becomes considerably more informative in the 100% model where the richer feature set allows more confident probability separation. Confusion matrix visualisations and dedicated discussion are included after each model's results section.
+Because the models almost never assign `winner = 1` at the row level — recall ≈ 0.02 in the 50% model, 0.18 in the 75% model — standard confusion matrices look unusual and are not the primary evaluation surface. They are included after each model's results section because the pattern is genuinely interesting: a near-empty true positive cell at 50% reflects the extreme probability compression at that horizon, while the 75% and 100% matrices show progressively more confident separation as more game information becomes available. The evolution across the three matrices tells a clear story about what the models are actually doing internally.
 
 *[Confusion matrix visualisations — see individual model notebooks]*
 
@@ -322,13 +322,15 @@ Because the models almost never assign `winner = 1` at the row level due to the 
 
 ## Models — Overview Across All Three Horizons
 
-*[Placeholder — this section will include a cross-model summary block with visualisations showing accuracy evolution across 50%, 75%, and 100% horizons, the feature ceiling walls hit at the earlier stages, and overall conclusions on the most consistent feature importance patterns and win drivers across all three models. To be completed once the 75% model is finished.]*
+*[Placeholder — this section will include a cross-model summary block with visualisations showing accuracy evolution across 50%, 75%, and 100% horizons: ~40%, ~48%, ~97%. To be completed with final visualisations once all three notebooks are fully reviewed.]*
 
-**Core finding across all three models:** The SHAP analysis on the 100% model confirmed what was already suspected going into the project — behavioural and action variables (total resources spent, roads built, knights played, dev cards bought) are more predictive of winning than snapshot state variables. The fundamental limitation of the 50% and 75% models is that these action variables simply are not available at snapshot time. At the midpoint of a game you can see a player's board position, but you cannot see how actively they are playing, how efficiently they are converting resources, or how aggressively they are pursuing special cards. The snapshot-level state was the best available proxy, but it was not the real signal. The 100% model, with access to the complete game record, makes this gap explicit.
+The headline result across all three models: **40% at the 50% game mark → 48% at 75% → 97% at game end.**
 
-Key themes to be addressed in the full cross-model summary:
-- Maximum accuracy at each horizon: ~40% at 50%, *[placeholder 75%]*, ~97% at 100%
-- Whether the feature ceiling from 50% repeats at 75% or information from the later game state breaks through it
+The jump from 48% to 97% is not gradual improvement from more game information — it is a phase change. The 100% model has access to variables that are end-game totals only in the current dataset: `resources_used`, `events_roads_built`, `events_knights_played`, `dev_cards_bought`. These are the actual drivers of winning. The snapshot-based models at 50% and 75% can only see board state, not the underlying behaviour that produced it. This is a **data availability limitation, not a conceptual limitation of snapshot modelling**. A future extraction that tracked cumulative versions of these action variables at each snapshot horizon — `resources_used_at_50pct`, `roads_built_at_50pct` — would give the mid-game models access to the real signal, and would likely break through both ceilings substantially. The current dataset does not include these mid-game action totals; only end-game totals were extracted.
+
+Key themes for the full cross-model summary:
+- Accuracy evolution: 40% → 48% → 97%
+- The feature ceiling at each horizon and what causes it
 - Most consistently important features across all three models
 - What the unstealable vs. stealable VP split reveals at the 75% horizon
 - Overall conclusions on what drives winning in standard Catan
@@ -337,9 +339,9 @@ Key themes to be addressed in the full cross-model summary:
 
 ## 50% Model (`catan_50model.ipynb`)
 
-The working feature set is reduced from 147 to 40 columns — core identifiers, starting position features, 25% and 50% snapshots, and key engineered features including port access and first-to-city flags. Zero missing values. Train-test split via `GroupShuffleSplit` (80/20) by `game_id`. `GroupKFold` (5 splits) used throughout cross-validation.
+The working feature set is reduced from 147 to 40 columns — core identifiers, starting position features, 25% and 50% snapshots, and key engineered features including port access and first-to-city flags. Zero missing values. Train-test split via `GroupShuffleSplit` (80/20) by `game_id`. `GroupKFold` (5 splits) throughout cross-validation.
 
-Descriptive statistics and skewness analysis computed for all features. Histograms (50-bin) and per-column bar charts generated across all variables. Skewness noted as not particularly informative given the discrete integer nature of most features.
+Descriptive statistics and skewness analysis computed for all features. Histograms (50-bin) and per-column bar charts generated. Skewness noted as not particularly informative given the discrete integer nature of most features.
 
 ### Baselines — 50% Model
 
@@ -353,17 +355,17 @@ Catan has significant inherent variance — positions shift, leaders collapse, c
 
 The 58.21% figure is a misleading benchmark — it counts any tied leader winning as correct, but a model must pick exactly one. Three LLMs consulted for ceiling estimates: Claude 48%, GPT 62%, Gemini 57%. All three critiqued for anchoring to the 58% metric without accounting for the one-winner-per-game constraint.
 
-*[Placeholder — space reserved for additional baseline commentary and further analysis of winner-past-the-post patterns at the 50% mark.]*
+*[Placeholder — space reserved for additional baseline commentary.]*
 
 ### Feature Engineering — 50% Model
 
 A `FeatureEngineer` class derives: leader VP at 25% and 50% checkpoints, VP difference from leader at each checkpoint, trajectory deltas between checkpoints (VP gain, settlement gain, city gain, dev VP gain), gap-closing metric, full resource coverage at start, city ratio, city ratio gain, and lead status change between checkpoints.
 
-An additional round of AI-assisted feature engineering was attempted — features suggested by LLMs were implemented and tested and produced no improvement, providing an independent confirmation of the ceiling.
+An additional round of AI-assisted feature engineering was attempted. Features suggested by LLMs were implemented and tested and produced no improvement — an independent confirmation of the ceiling.
 
 ### Models & Tuning — 50% Model
 
-Four classifiers trained: **Random Forest**, **Extra Trees**, **XGBoost**, **Logistic Regression**. Hyperparameter tuning via `RandomizedSearchCV` with the game-level scorer — XGBoost with 120-iteration search over max depth, min child weight, learning rate, n estimators, subsample, colsample by tree, gamma, L1/L2 regularisation; RF and ET with 40-iteration searches; LR over C. Isotonic calibration applied post-tuning. Ensemble strategies: hard voting, soft voting, weighted soft voting (multiple weight combinations), and OOF stacking with a logistic regression meta-learner.
+Four classifiers trained: **Random Forest**, **Extra Trees**, **XGBoost**, **Logistic Regression**. Hyperparameter tuning via `RandomizedSearchCV` with the game-level scorer — XGBoost 120-iteration search over max depth, min child weight, learning rate, n estimators, subsample, colsample by tree, gamma, L1/L2 regularisation; RF and ET 40-iteration searches; LR over C. Isotonic calibration applied post-tuning. Ensembles: hard voting, soft voting, weighted soft voting (multiple weight combinations), OOF stacking with logistic regression meta-learner.
 
 ### Results — 50% Model
 
@@ -384,7 +386,7 @@ The spread across four architecturally distinct families is **0.6 percentage poi
 | **Weighted Soft Voting (RF=3, ET=3, XGB=5, LR=4)** | **40.48%** ← best |
 | OOF Stacking (meta Logistic Regression) | ~40.00% |
 
-Best result of **40.48%** is 15.5 pp above random and 6.5 pp above the VP-leader baseline. OOF stacking showed minimal improvement — base model disagreement was not systematically exploitable signal.
+Best result **40.48%** — 15.5 pp above random, 6.5 pp above the VP-leader baseline.
 
 **Row-level diagnostics (not the primary metric):**
 
@@ -395,7 +397,7 @@ Best result of **40.48%** is 15.5 pp above random and 6.5 pp above the VP-leader
 | Recall (winner class) | 0.02 |
 | F1 (winner class) | 0.04 |
 
-Near-zero recall — the models almost never assign `winner = 1` at the row level. Hard thresholds (P > 0.5) produce 0% recall. The models work as rankers.
+Near-zero recall — the models almost never assign `winner = 1` at the row level. Hard thresholds (P > 0.5) produce 0% recall. The models work purely as rankers.
 
 Mean P(winner) ≈ 0.25, median ≈ 0.24, low standard deviation. ~60–70% of predictions fall in [0.2, 0.3]. Among the 4,811 games the best ensemble called incorrectly:
 
@@ -412,64 +414,140 @@ Mean P(winner) ≈ 0.25, median ≈ 0.24, low standard deviation. ~60–70% of p
 | Top-3 | ~85–87% |
 | Top-4 | 100% |
 
-*[Placeholder — partial credit scoring results to be added here. A weighted partial credit scheme is being developed to give fractional scores for near-misses by probability rank. Results and methodology to be documented once finalised.]*
+*[Placeholder — partial credit scoring results to be added. A weighted partial credit scheme (rank-2 = 0.6 pts, rank-3 = 0.3 pts, rank-4 = 0.1 pts) is being applied — final figures to be documented.]*
 
-`vp_difference_leader_50`, `is_leading_at_50pct`, `vp_gain_25_to_50`, and `gap_closing_25_to_50` rank consistently in the top features across all tree models. Starting position features show moderate importance. After the top 15–20 features, importance drops to near-zero.
+`vp_difference_leader_50`, `is_leading_at_50pct`, `vp_gain_25_to_50`, and `gap_closing_25_to_50` rank consistently in the top features across all tree models by both built-in and permutation importance. Starting position features show moderate importance. After the top 15–20 features, importance drops to near-zero.
 
 ### Confusion Matrix — 50% Model
 
-*[Placeholder — confusion matrix visualisation and discussion. The near-zero true positive rate at the row level is structurally expected — the model suppresses row-level positive predictions and discriminates through probability ordering, not threshold crossing. The confusion matrix pattern here sets the reference point for comparison with the 75% and 100% model matrices.]*
+*[Placeholder — confusion matrix visualisation and discussion. The near-zero true positive rate at the row level is structurally expected. The 50% matrix sets the reference point for comparison with the 75% and 100% matrices — the evolution across the three is one of the more telling visuals in the project.]*
 
 ### The Feature Ceiling — 50% Model
 
-All four families, all ensembles, calibration, stacking, and AI-assisted feature engineering converged to 39–40%. An eight-part diagnostic ruled out every non-feature explanation — exhaustive tuning, class weighting, tight train-test gap, model disagreement as noise, threshold analysis, clean data. The 0.6 pp spread across four distinct architectures is the clearest evidence this is a **structural feature ceiling**. Estimated absolute ceiling with current features: **42–43%**. The 100% model later confirmed why: the variables that actually drive winning — how much a player spent, how many roads they built, how aggressively they pursued the dev card stack — simply are not observable at the 50% snapshot.
+All four families, all ensembles, calibration, stacking, and AI-assisted feature engineering converged to 39–40%. An eight-part diagnostic ruled out every non-feature explanation — exhaustive tuning, class weighting, tight train-test gap (-0.06% generalisation gap), model disagreement as noise, threshold analysis, clean data. The 0.6 pp spread across four distinct architectures is the clearest evidence this is a **structural data ceiling**. Estimated absolute ceiling with current features: **42–43%**. The 100% model SHAP analysis later confirmed exactly why: the variables that actually drive winning in Catan — total resources spent, roads built, knights played — are end-game totals only in the current dataset and are simply not available at the 50% snapshot.
 
 ---
 
-## 75% Model (`catan_75model.ipynb`) *(coming soon)*
+## 75% Model (`catan_75model.ipynb`)
 
-The 75% model is a direct re-run of the 50% model framework adjusted to the new time horizon — same model families, same evaluation methodology, same game-level accuracy metric. The notebook is intentionally similar in structure. The key differences are the feature set, which now uses the 75% snapshot as its primary horizon, and a more advanced set of engineered features only meaningful at this later game stage.
-
-Since the percentage of leading players at 75% who go on to win is similar to the 50% figure, and the same action variable limitation applies — you still cannot see the full behavioural record at the snapshot point — the expectation is that the same structural ceiling will be hit, possibly at a modestly higher accuracy.
+The 75% model is a direct re-run of the 50% model framework adjusted to the new time horizon — same model families, same evaluation methodology, same game-level accuracy metric. The notebook structure is intentionally parallel to the 50% model. The key differences are the feature set, which now uses the 75% snapshot as its primary horizon, and a more advanced set of engineered features that are only meaningful at this later game stage. The 75% model reduces from 147 to **45 selected columns**.
 
 ### Baselines — 75% Model
 
-*[Placeholder — baselines to be computed once the notebook is complete. Will follow the same structure as the 50% model baselines. The winner-past-the-post figure at 75% is expected to be meaningfully higher than at 50% given the later game state.]*
+| Baseline | Accuracy |
+|---|---|
+| Random (1 of 4 players) | 25.00% |
+| VP leader at 75% wins the game | *[placeholder — exact figure to be confirmed]* |
+| Any tied max-VP player at 75% wins | *[placeholder]* |
+
+*[Placeholder — the winner-past-the-post figure at 75% is expected to be meaningfully higher than at 50% given the later game state. LLM ceiling estimates and commentary to be added.]*
 
 ### New Engineered Features — 75% Model
 
-In addition to the base snapshot and trajectory features from the 50% model adapted to the 75% horizon, the following new features are introduced:
+The `FeatureEngineer` class for the 75% model generates over 40 derived features from the snapshot data, including all trajectory and gap features from the 50% model extended to the 75% horizon, plus the following new features introduced at this stage:
 
 | Feature | Description |
 |---|---|
-| `unstealable_vp` | Permanent VP nobody can take — settlements and cities cannot be lost; VP dev cards cannot be stolen. Represents the hard floor of a player's final score. |
-| `stealable_vp` | VP that can be taken away — Longest Road and Largest Army can both be claimed by opponents. Represents the fragile portion of a player's current score. |
-| `vp_acceleration` | Whether the player is speeding up or slowing down — computed from the rate of VP gain between snapshots. Positive acceleration means building momentum into the final stretch. |
-| `pip_score_imbalance` | How lopsided the two starting settlements are. A very lopsided start means one settlement is doing most of the work and resource diversity is likely suffering. |
-| `pip_score_min` | Strength of the weaker starting settlement. A player with a strong overall pip score but a very weak second settlement may be more vulnerable to unlucky dice than their total suggests. |
-| `lead_count` | How many of the three snapshots (25%, 50%, 75%) the player was leading — ranges 0 to 3. Consistently leading is different from surging late. |
-| `vp_rank` | Actual VP rank within the game at the 75% snapshot — full ordinal position (1st, 2nd, 3rd, 4th), not just a binary leading flag. |
-| `rank_improvement` | Whether the player improved their VP rank between the 50% and 75% snapshots — captures late-game momentum. |
+| `unstealable_vp` | Permanent VP that no opponent can take — settlements (1 VP each) and cities (2 VP each) cannot be lost once built; VP dev cards cannot be stolen. Computed at all three snapshot horizons. Represents the hard floor of a player's final score. |
+| `stealable_vp` | VP that can be claimed by an opponent — Longest Road and Largest Army (2 VP each) can both be taken. Computed at all three snapshot horizons. Represents the fragile portion of a player's current score. |
+| `vp_acceleration` | Whether the player is speeding up or slowing down — rate of VP gain between consecutive snapshots. Positive acceleration means building momentum into the final stretch. |
+| `pip_score_imbalance` | How lopsided the two starting settlements are, computed from `starting_pip_score_1` and `starting_pip_score_2`. A very lopsided start means one settlement is doing most of the work. |
+| `pip_score_min` | Strength of the weaker starting settlement. A strong overall pip score with a very weak second settlement may be more vulnerable to unlucky dice than the total suggests. |
+| `lead_count` | How many of the three snapshots (25%, 50%, 75%) the player was leading — ranges 0 to 3. Consistently leading across all three is a different signal from surging late. |
+| `vp_rank` | Actual VP rank within the game at each snapshot — full ordinal position (1st, 2nd, 3rd, 4th), not a binary leading flag. |
+| `rank_improvement` | Whether the player improved their VP rank between consecutive snapshots — captures momentum and whether a player is climbing or falling. |
 
-These features are computed at all three snapshot horizons where applicable. The `unstealable_vp` / `stealable_vp` split is the most conceptually interesting new addition — a player who has built their score into permanent structures is in a fundamentally different position than a player who holds Longest Road and Largest Army but has fewer buildings. Whether this shows up as a meaningful feature is one of the core questions this model is testing.
+The `unstealable_vp` / `stealable_vp` split is the most conceptually interesting new addition. A player who has built their score into permanent structures is in a fundamentally different position from a player who holds Longest Road and Largest Army but has fewer buildings — the latter's lead is structurally fragile. Whether this distinction carries independent predictive power beyond raw VP is one of the key questions this model tests.
+
+Additional trajectory features computed across all three snapshot pairs: `vp_gain_25_to_50`, `vp_gain_50_to_75`, `vp_gain_25_to_75`, settlement gains, city gains, dev VP gains, city ratios, gap-closing metrics at each transition, and full resource coverage indicators.
+
+`has_longest_road_at_25pct` and `has_largest_army_at_25pct` are confirmed near-zero variance (0.000348 and 0.000023 respectively) — these are effectively noise features in this dataset.
 
 ### Models & Tuning — 75% Model
 
-*[Placeholder — same model families and tuning approach as the 50% model, adapted to the 75% feature set. To be documented once complete.]*
+Four classifiers trained: **Random Forest**, **Extra Trees**, **XGBoost**, **Logistic Regression**. Same hyperparameter tuning approach as the 50% model:
+- XGBoost: 120-iteration search over max depth (3–10), learning rate (0.01–0.2), n estimators (250–1200), subsample (0.6–1.0), colsample by tree (0.6–1.0), gamma, L1/L2 regularisation
+- RF and ET: 40-iteration searches over estimators, depth, min samples leaf/split, max features, class weight
+- LR: 30-iteration search over C
+
+Best hyperparameters found:
+- **XGBoost:** max_depth=7, learning_rate=0.014, n_estimators=871, colsample_bytree=0.97, subsample=0.73, reg_lambda=18.2, reg_alpha=0.0007
+- **Logistic Regression:** C=0.00996 (strong regularisation)
+- **Extra Trees:** max_depth=13, balanced class_weight, 658 estimators, sqrt features, min_samples_leaf=7
+- **Random Forest:** max_depth=15, balanced class_weight, 698 estimators, log2 features, min_samples_leaf=8
+
+Isotonic calibration applied post-tuning. Ensembles: hard voting, soft voting, weighted soft voting [3, 3, 5, 4] (RF, ET, XGB, LR), OOF stacking with logistic regression meta-learner.
+
+Training data: **129,281 rows across 32,330 unique games** — exactly 4 rows per game. 25.01% base rate for winners (32,330 rows), 74.99% for losers (96,951 rows).
 
 ### Results — 75% Model
 
-*[Placeholder — results to be documented once complete. Will include game-level accuracy across all models and ensembles, comparison against the 50% model, and analysis of whether unstealable/stealable VP adds meaningful signal.]*
+| Model | CV Game-Level Accuracy |
+|---|---|
+| Extra Trees | 47.45% |
+| Random Forest | 47.58% |
+| Logistic Regression | 47.95% |
+| **XGBoost** | **48.49%** ← best single model |
 
-*[Placeholder — partial credit scoring results to be added here, same scheme as 50% model.]*
+The spread across four families is just over 1 pp — again near-identical convergence, though the absolute level has risen ~8 pp from the 50% model.
+
+| Ensemble | Test Accuracy |
+|---|---|
+| Soft Voting (equal weights) | 48.16% |
+| Weighted Soft Voting (RF=3, ET=3, XGB=5, LR=4) | 48.15% |
+| Hard Voting | 48.48% |
+| **XGBoost (tuned, test)** | **48.43%** |
+| OOF Stacking (meta Logistic Regression) | 47.95% |
+
+Best result **48.48%** (hard voting) / **48.43%** (XGBoost standalone) — **8.56 pp improvement over the VP-leader-at-75% baseline**, and 8 pp above the 50% model best. OOF stacking at 47.95% represents a 0.48 pp *loss* vs. XGBoost alone — analysis shows only 19.3% of games have all four models agreeing on the winner (5,656 of 8,083 test games had all four models disagreeing), meaning the meta-learner has limited signal to exploit from the disagreement.
+
+**Generalisation gap: −0.06%** (CV 48.49% vs test 48.43%) — effectively zero, confirming the ceiling is genuine and not overfitting.
+
+**Row-level diagnostics (not the primary metric):**
+
+| Metric | Value |
+|---|---|
+| Row-level accuracy | 75.94% |
+| Precision (winner class) | 55.99% |
+| Recall (winner class) | 17.69% |
+| F1 (winner class) | — |
+
+Row-level accuracy is only 0.95 pp above the naive "predict everyone a loser" baseline of 74.99%, confirming that all gains are from game-level ranking, not row-level classification.
+
+Predicted probability distribution: mean P(winner) = 0.2488, median = 0.2317, std dev = 0.1617. Distribution is heavily concentrated at 0.2–0.3; only 18.7% of predictions fall in the uncertain 0.4–0.6 range. Zero probability ties across all 8,083 test games — probability separation is always clean enough to produce a deterministic single winner.
+
+Among the 4,168 games XGBoost called incorrectly:
+
+| True winner ranked | Games | Share |
+|---|---|---|
+| 2nd by probability | 2,184 | 52.40% |
+| 3rd | 1,292 | 31.0% |
+| 4th | 692 | 16.6% |
+
+The 52.4% rank-2 figure (vs. 44.2% in the 50% model) shows the 75% model is getting closer in its misses — it is placing the true winner in second position more often, meaning the model is more discriminating but still cannot make the final call in close games.
+
+| Coverage rule | Result |
+|---|---|
+| Top-1 strict game-level accuracy | 48.43% |
+| Top-2 (winner in top 2 by probability) | *[placeholder]* |
+| Top-3 | *[placeholder]* |
+| Top-4 | 100% |
+
+Weighted partial credit (rank-2 = 0.6 pts, rank-3 = 0.3 pts, rank-4 = 0.1 pts) yields approximately **65–67%**, indicating the model ranks winners in the top-2 or top-3 in most games but cannot nail exact identification.
+
+Threshold optimisation confirms hard thresholds cannot work here — threshold 0.5 produces 17.69% recall, threshold 0.6+ produces near-zero predictions of winners. Ranking-based game-level selection is the only viable evaluation approach.
 
 ### Confusion Matrix — 75% Model
 
-*[Placeholder — confusion matrix visualisation and discussion. Expected to show a similar recall/precision pattern to the 50% model, but worth examining whether the later game state and more informative features shift the probability compression at all.]*
+*[Placeholder — confusion matrix visualisation and discussion. Recall at 17.69% is substantially higher than the 50% model's 2%, reflecting more confident probability separation at the later game state. The confusion matrix evolution from 50% → 75% → 100% is one of the clearest illustrations of what additional game information does to the model's internal confidence.]*
 
 ### Feature Importance — 75% Model
 
-*[Placeholder — feature importance results to be documented once complete. Key questions: does `unstealable_vp` rank highly relative to raw VP figures? Does `vp_acceleration` carry signal beyond snapshot lead flags? Does `lead_count` add anything beyond individual snapshot leading indicators?]*
+*[Placeholder — feature importance results to be documented. Key questions: does `unstealable_vp` rank above raw VP figures? Does `vp_acceleration` carry signal beyond snapshot lead flags? Does `lead_count` add anything beyond individual snapshot leading indicators? Does `pip_score_imbalance` or `pip_score_min` surface as meaningful after controlling for overall pip score?]*
+
+### The Feature Ceiling — 75% Model
+
+All four families cluster between 47.45% and 48.49% in cross-validation — a 1 pp spread, all test results between 47.95% and 48.48%, all ensembles between 48.15% and 48.48%. The same pattern as the 50% model, shifted 8 pp higher. The 75% ceiling is **48%, not 40%** — but it is still a ceiling. The same data availability limitation applies: the action variables that actually drive winning are end-game totals in the current dataset. At the 75% snapshot, you have a more advanced board state, but you still cannot see how many resources a player has spent in total, how many roads they have built across the entire game, or their full dev card record. The new engineered features (unstealable/stealable VP, acceleration, pip imbalance) add some signal but do not break through the structural limit. Breaking it would require tracking cumulative action stats at snapshot time — that is the data gap, not a modelling gap.
 
 ---
 
@@ -477,42 +555,40 @@ These features are computed at all three snapshot horizons where applicable. The
 
 ### Purpose and Framing
 
-The 100% model is different in nature from the 50% and 75% models.
+The 100% model is fundamentally different from the 50% and 75% models.
 
 At game end, you already know who won. There is no real-world prediction value in building a model to identify the winner of a finished game whose complete information you already possess. **The purpose of this model is not prediction. It is attribution.** The question is: given all information about how a game was played from start to finish, which features most strongly characterise and drive a win?
 
 This is the culmination of the project's analytical goals. The 50% and 75% models are about prediction under uncertainty — what can you see coming? The 100% model is about explanation — what actually happened, and why did that player win?
 
-As a direct consequence, **this model is deliberately prone to leakage and overfitting** in ways the earlier models are designed to avoid. The end-game feature set contains variables heavily correlated with winning by construction — that is precisely what makes them informative for attribution. The value comes from the importance rankings and SHAP decomposition, not the accuracy number.
+As a direct consequence, **this model is deliberately prone to leakage and overfitting** in ways the earlier models avoid. The end-game feature set contains variables heavily correlated with winning by construction — that is precisely what makes them informative for attribution. The value comes from importance rankings and SHAP decomposition, not the accuracy number.
 
 ### Feature Selection and Leakage Decisions
 
-Not all end-game variables are included. The following were identified as direct definitional leaks and excluded:
+The following variables were identified as direct definitional leaks and excluded:
 
 - **`events_cities_built`** — cities cannot be destroyed in standard Catan, so total cities built equals `vp_cities` exactly. Removed.
 - **`events_settlements_built`** — combined with other variables can reconstruct `vp_settlements`. Removed.
 - **`resources_per_city`** — defined as `rolling_income / (vp_cities + 1)`. With `rolling_income` also in the dataset, `vp_cities` can be back-calculated exactly. Removed.
 
-Variables like `vp_at_75pct` and the snapshot cluster are heavily correlated with winning but are not definitional leaks — a player leading at 75% loses a meaningful fraction of games. These are retained because the correlation is the information being studied.
+Variables like `vp_at_75pct` and the full snapshot cluster are heavily correlated with winning but are not definitional leaks — a player leading at 75% still loses a meaningful fraction of games. These are retained because the correlation is the information being studied. No variable remaining in the feature set is a deterministic component of final VP.
 
 ### Baselines — 100% Model
 
-*[Placeholder — baselines to be documented. The VP-leader baseline at game end is structurally different from the 50%/75% versions since the winner has the highest VP by definition. The interesting baseline here is what a model achieves when VP-adjacent variables are excluded, or what a starting-position-only model achieves as a lower bound.]*
+*[Placeholder — baselines to be documented. The VP-leader baseline at game end is structurally different from the 50%/75% versions since the winner has the highest VP by definition. The interesting baselines here are what a starting-position-only model achieves as a lower bound, and what a snapshot-only model achieves — both are computed in the ablation study.]*
 
 ### Models & Tuning — 100% Model
 
-Four classifiers trained: **Random Forest**, **Extra Trees**, **XGBoost**, **Logistic Regression**. Same hyperparameter tuning approach and game-level scorer as the 50% model. XGBoost 120-iteration search; RF and ET 40-iteration searches; LR over C. Isotonic calibration applied post-tuning. A 19-feature `FeatureEngineer` pipeline derives temporal trajectory metrics from the snapshot data, including leader VP gaps at each snapshot, VP gains between snapshots, city ratios, and lead status changes.
-
-Ensemble strategies: hard voting, soft voting, weighted soft voting (RF=2, ET=2, XGB=5, LR=4), and OOF stacking with a logistic regression meta-learner.
-
-Correlation structure checked for feature pairs above 0.85 to identify redundancy. SHAP TreeExplainer applied to the tuned XGBoost model for global feature attribution, beeswarm plots, pairwise interaction analysis, feature family comparison, and an ablation study training independent models on starting position only, snapshots only, behaviour only, and the full combined set.
+Same four classifiers and tuning approach as the 50% and 75% models. A 19-feature `FeatureEngineer` pipeline derives temporal trajectory metrics from the snapshot data. Correlation structure checked for feature pairs above 0.85 to identify redundancy. SHAP TreeExplainer applied to the tuned XGBoost model for global feature attribution, beeswarm plots, pairwise interaction analysis, feature family comparison (starting_position / snapshots / behavior / other), and an ablation study training independent models on each feature family.
 
 ### Results — 100% Model
 
 | Model | Best CV Game-Level Accuracy |
 |---|---|
-| Extra Trees | 82.70% |
-| Random Forest | 85.91% |
+| Extra Trees (initial CV) | 78.86% |
+| Random Forest (initial CV) | 79.25% |
+| Extra Trees (tuned) | 82.70% |
+| Random Forest (tuned) | 85.91% |
 | Logistic Regression | 96.38% |
 | **XGBoost** | **97.08%** |
 
@@ -523,22 +599,22 @@ Post-calibration game-level accuracy:
 | Extra Trees | 82.70% |
 | Random Forest | 85.60% |
 | Logistic Regression | 96.33% |
-| XGBoost | **96.99%** |
+| XGBoost | 96.99% |
 
 | Ensemble | Test Accuracy |
 |---|---|
 | Hard Voting | 95.42% |
 | Soft Voting (equal weights) | 95.51% |
 | Weighted Soft Voting (RF=2, ET=2, XGB=5, LR=4) | 96.46% |
-| OOF Stacking (meta Logistic Regression) | **96.99%** ← best single |
+| **OOF Stacking (meta Logistic Regression)** | **96.99%** ← best |
 
-Best overall result: **96.46%** (Weighted Soft Voting), or **96.99%** via OOF stacking.
+Best overall: **96.99%** (OOF stacking) / **96.46%** (Weighted Soft Voting).
 
-**Row-level diagnostics (not the primary metric):**
+**Row-level diagnostics:**
 
-*[Placeholder — row-level accuracy, precision, recall, F1 to be confirmed from final notebook run.]*
+*[Placeholder — row-level accuracy, precision, recall, F1 to be confirmed.]*
 
-Among the 286 games the best ensemble (Weighted Soft Voting, 96.46%) called incorrectly out of 8,083 total test games:
+Among the 286 games the Weighted Soft Voting ensemble (96.46%) called incorrectly out of 8,083 test games:
 
 | True winner ranked | Games | Share |
 |---|---|---|
@@ -546,57 +622,71 @@ Among the 286 games the best ensemble (Weighted Soft Voting, 96.46%) called inco
 | 3rd | 17 | 5.94% |
 | 4th | 3 | 1.05% |
 
-93% of missed games had the true winner ranked second — the model is right on the boundary of correct in almost every miss. At the XGBoost individual level: 240 incorrect games, with 229 (95.42%) having the true winner ranked 2nd.
+At the XGBoost individual level: 240 incorrect games, 229 (95.42%) with the true winner ranked 2nd. 93–95% of all misses have the true winner ranked second — the model is almost always right about who the final two contenders are.
 
 | Coverage rule | Result |
 |---|---|
-| Top-1 strict game-level accuracy | 96.46% |
-| Top-2 | *[placeholder]* |
-| Top-3 | *[placeholder]* |
+| Top-1 strict game-level accuracy | 96.46% (Weighted Soft Voting) |
+| Top-1 strict game-level accuracy | 96.99% (OOF Stacking) |
 
-*[Placeholder — partial credit scoring results to be added here, same scheme as 50% and 75% models.]*
+*[Placeholder — partial credit scoring and cumulative top-2/3 coverage to be added.]*
 
 ### Confusion Matrix — 100% Model
 
-*[Placeholder — confusion matrix visualisation and discussion. With the richer end-game feature set, the probability compression seen in the 50% model is expected to be substantially reduced — the model should be assigning more confidently separated probabilities and producing a more interpretable confusion matrix. Worth comparing directly against the 50% and 75% matrices to show the evolution.]*
+*[Placeholder — confusion matrix visualisation. With the full end-game feature set, the probability compression seen in the 50% and 75% models should be substantially reduced — the model assigns far more confidently separated probabilities and the confusion matrix should look dramatically different from the earlier models. Comparing all three matrices side by side is one of the most illustrative visuals in the project.]*
 
 ### SHAP Analysis — 100% Model
 
-SHAP TreeExplainer applied to the tuned XGBoost model. Global importance ranked by mean absolute SHAP value across all test rows. Top features:
+SHAP TreeExplainer applied to the tuned XGBoost model. Global importance ranked by mean absolute SHAP value across all test rows:
 
-| Feature | Mean |SHAP| |
-|---|---|
-| `resources_used` | 5.278 |
-| `achieved_longest_road` | 1.971 |
-| `events_roads_built` | 1.456 |
-| `achieved_largest_army` | 1.401 |
-| `events_knights_played` | 0.593 |
-| `dev_cards_bought` | 0.559 |
-| `income_rank_in_game` | 0.530 |
-| `dev_card_efficiency` | 0.527 |
-| `events_road_building_played` | 0.526 |
-| `dev_vps_at_75pct` | 0.444 |
+| Rank | Feature | Mean \|SHAP\| |
+|---|---|---|
+| 1 | `resources_used` | 5.278 |
+| 2 | `achieved_longest_road` | 1.971 |
+| 3 | `events_roads_built` | 1.456 |
+| 4 | `achieved_largest_army` | 1.401 |
+| 5 | `events_knights_played` | 0.593 |
+| 6 | `dev_cards_bought` | 0.559 |
+| 7 | `income_rank_in_game` | 0.530 |
+| 8 | `dev_card_efficiency` | 0.527 |
+| 9 | `events_road_building_played` | 0.526 |
+| 10 | `dev_vps_at_75pct` | 0.444 |
+| 11 | `dev_cards_used` | 0.327 |
+| 12 | `dev_card_income` | 0.312 |
+| 13 | `total_resource_score` | 0.212 |
+| 14 | `events_year_of_plenty_played` | 0.157 |
+| 15 | `port_accesses_total` | 0.139 |
+| 16 | `total_resource_income` | 0.135 |
+| 17 | `is_leading_at_75pct` | 0.124 |
+| 18 | `is_leading_at_50pct` | 0.077 |
+| 19 | `dev_card_loss` | 0.069 |
+| 20 | `income_per_turn` | 0.069 |
 
-Permutation importance (game-level accuracy drop when feature is shuffled):
+Permutation importance (game-level accuracy drop when feature is shuffled 5 times):
 
-| Feature | Accuracy Drop |
-|---|---|
-| `resources_used` | 0.583 |
-| `achieved_longest_road` | 0.261 |
-| `events_roads_built` | 0.133 |
-| `achieved_largest_army` | 0.132 |
-| `events_knights_played` | 0.044 |
-| `dev_cards_bought` | 0.040 |
-| `dev_vps_at_75pct` | 0.019 |
-| `events_road_building_played` | 0.015 |
-| `dev_card_efficiency` | 0.015 |
-| `dev_cards_used` | 0.011 |
+| Rank | Feature | Accuracy Drop | Std Dev |
+|---|---|---|---|
+| 1 | `resources_used` | 0.5825 | 0.0059 |
+| 2 | `achieved_longest_road` | 0.2615 | 0.0065 |
+| 3 | `events_roads_built` | 0.1331 | 0.0031 |
+| 4 | `achieved_largest_army` | 0.1324 | 0.0011 |
+| 5 | `events_knights_played` | 0.0440 | 0.0012 |
+| 6 | `dev_cards_bought` | 0.0400 | 0.0011 |
+| 7 | `dev_vps_at_75pct` | 0.0189 | 0.0004 |
+| 8 | `events_road_building_played` | 0.0154 | 0.0008 |
+| 9 | `dev_card_efficiency` | 0.0146 | 0.0017 |
+| 10 | `dev_cards_used` | 0.0108 | 0.0008 |
+| 11 | `total_resource_score` | 0.0077 | 0.0013 |
+| 12 | `dev_card_income` | 0.0064 | 0.0009 |
+| 13 | `total_resource_income` | 0.0022 | 0.0004 |
+| 14 | `events_first_city_turn` | 0.0008 | 0.0008 |
+| 15 | `total_resource_loss` | 0.0008 | 0.0002 |
 
-`resources_used` alone accounts for a 58.3 percentage point drop in accuracy when shuffled — by far the dominant feature. `achieved_longest_road` drops accuracy by 26.1 pp. Together with `events_roads_built` and `achieved_largest_army`, the top 4 features account for the overwhelming majority of the model's predictive power.
+`resources_used` alone accounts for a **58.25 pp drop** in game-level accuracy when shuffled — the dominant feature by a margin that dwarfs everything else. `achieved_longest_road` drops accuracy by 26.15 pp. Together with `events_roads_built` and `achieved_largest_army`, the top 4 features account for the overwhelming majority of the model's predictive power.
 
 Top SHAP pairwise interactions:
 
-| Feature 1 | Feature 2 | Mean |Interaction| |
+| Feature 1 | Feature 2 | Mean \|Interaction\| |
 |---|---|---|
 | `dev_cards_bought` | `resources_used` | 0.280 |
 | `resources_used` | `events_roads_built` | 0.252 |
@@ -605,25 +695,28 @@ Top SHAP pairwise interactions:
 | `events_roads_built` | `achieved_longest_road` | 0.221 |
 | `resources_used` | `achieved_longest_road` | 0.214 |
 
-`resources_used` is involved in five of the six strongest interactions — it is not just the most important individual feature but the central hub of the model's decision logic.
+`resources_used` is involved in five of the six strongest pairwise interactions — it is not just the most important individual feature but the central hub of the model's decision logic. The interaction with `dev_cards_bought` (0.280) reveals that spending a lot of resources matters differently depending on how much of that spending went into dev cards.
 
-*[Placeholder — beeswarm plot, feature family comparison (starting_position / snapshots / behavior / other), and ablation study results to be added here with visualisations from the notebook.]*
+*[Placeholder — beeswarm plot, feature family comparison (starting_position / snapshots / behavior / other), and ablation study results with visualisations from the notebook.]*
 
 ### The Core Finding — What Actually Drives Winning
 
-The SHAP analysis confirmed what was already suspected going into the project: **behavioural and action variables dominate over positional snapshot variables**.
+The SHAP analysis confirms what was already suspected: **behavioural and action variables dominate over positional snapshot variables**.
 
-The top features by both SHAP magnitude and permutation importance are things you can only know from the full game record — how many resources a player spent in total, how many roads they built, how many knights they played, how many dev cards they bought. These are the real signals. The snapshot variables (VP at 50%, leading at 75%, cities at snapshot) carry information but rank far below the action metrics once the full game is available.
+The top features are things observable only from the full game record — total resources spent, roads built, knights played, dev cards bought. These are the real signals. The snapshot variables (VP at 75%, leading flags, cities at snapshot) carry information but rank far below the action metrics.
 
-This directly explains the ceiling hit by the 50% and 75% models. At the midpoint of a game, you cannot observe `resources_used`, `events_roads_built`, or `events_knights_played` for the game as a whole — those are end-game totals. What you have is a snapshot of the board state, which is the best available proxy for the underlying strategic behaviour, but not the real signal. The snapshot captures where a player is; the action variables capture how actively and efficiently they got there and kept building. The 100% SHAP results make this gap explicit and quantify exactly how large it is.
+This directly explains the 50% and 75% ceilings. At those game horizons, the action variables that matter most simply do not exist in the current dataset as mid-game totals — only as end-game aggregates. The snapshot captures where a player is at that moment; the action variables capture how actively and efficiently they have played across the entire game. The 100% SHAP results quantify exactly how large this information gap is: `resources_used` alone is worth 58 pp of game-level accuracy. No snapshot variable comes close.
+
+This is a **data limitation, not a modelling limitation**. The snapshot framework is sound. The missing piece is extracting cumulative action stats at each snapshot horizon — `resources_used_at_50pct`, `roads_built_at_75pct` — which the current extraction pipeline does not produce. A future version of the dataset with those variables would give the mid-game models access to the actual signal, and would likely break through both the 40% and 48% ceilings substantially.
 
 ### Key Questions This Model Answers
 
-- **What drives winning most?** `resources_used` by a large margin — total resource expenditure is the single strongest predictor of winning, interacting heavily with roads built, dev card efficiency, and achieving Longest Road.
-- **Does starting pip score matter independently?** Shows moderate-to-low importance after controlling for actual resource income — initial position matters less than what you do with it.
-- **Does dev card strategy matter?** Yes — `dev_cards_bought`, `dev_card_efficiency`, and `events_knights_played` all rank in the top 10. Buying dev cards and using them efficiently is a genuine win driver independent of VP totals.
-- **Does trade behaviour matter?** Moderate signal — `total_resource_score` and `income_rank_in_game` carry importance, but less than the building and dev card action variables.
-- **Do snapshot variables carry residual signal after end-game totals?** Yes, but weakly — `dev_vps_at_75pct`, `is_leading_at_75pct`, and `vp_at_50pct` appear in the top 30 by permutation importance but are dwarfed by the action variables.
+- **What drives winning most?** `resources_used` by a large margin — total resource expenditure is the single strongest predictor, interacting heavily with roads built, dev card efficiency, and achieving Longest Road.
+- **Longest Road vs Largest Army:** Both rank in the top 4, but Longest Road (0.261 permutation drop) is more important than Largest Army (0.132) — road-based strategy is more predictive of winning than knight-based strategy in this dataset.
+- **Does starting pip score matter independently?** Shows low importance after controlling for actual resource income and building activity — initial position matters less than what you do with it.
+- **Does dev card strategy matter?** Yes — `dev_cards_bought`, `dev_card_efficiency`, `events_knights_played`, and `events_road_building_played` all rank in the top 10. Buying dev cards and using them efficiently is a genuine win driver.
+- **Do snapshot variables carry residual signal after end-game totals?** Yes, but weakly — `dev_vps_at_75pct`, `is_leading_at_75pct`, `is_leading_at_50pct` appear in the top 20 by SHAP magnitude but are dwarfed by the action variables.
+- **Does trade behaviour matter?** `total_resource_score` and `income_rank_in_game` carry moderate importance, but less than building and dev card activity.
 
 ---
 
@@ -654,7 +747,7 @@ This directly explains the ceiling hit by the 50% and 75% models. At the midpoin
 | `sklearn.metrics` — `accuracy_score`, `precision_recall_fscore_support`, `confusion_matrix` | ML | Model evaluation |
 | `sklearn.calibration` — `CalibratedClassifierCV` | ML | Isotonic probability calibration |
 | `xgboost` | ML | Gradient boosted trees |
-| `shap` | ML | SHAP explainability — global importance, beeswarm, interaction values, ablation |
+| `shap` | ML | SHAP explainability — global importance, beeswarm plots, interaction values, feature family comparison, ablation study |
 | `tqdm` | Utility | Progress tracking during extraction loops |
 | `ipywidgets` | Utility | Interactive notebook widgets |
 | `matplotlib` | Visualisation | Core plotting |
