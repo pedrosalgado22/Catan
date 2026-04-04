@@ -1,8 +1,12 @@
-# Catan Win Prediction — From Raw JSON to Machine Learning
+# What drives winning in Catan?
 
-An end-to-end data science project extracting, engineering, cleaning and modelling competitive patterns from 43,947 online Catan games, with the goal of understanding what drives winning and predicting game outcomes at multiple game horizons.
+An end-to-end data science project extracting, engineering, cleaning and modelling competitive patterns from 43,947 online Catan games, with the goal of understanding what drives winning the board game created in 1995, as well as attempting to predict game outcomes at different game horizons.
 
-> **Scope:** All analysis targets **standard vanilla 4-player games with a 10 VP win condition** — the canonical competitive format. Non-standard variants (different VP thresholds, player counts, bot players, gold tiles, friendly robber, non-standard karma or discard rules) are identified and excluded during cleaning.
+> **Scope:** This analysis targets **standard vanilla 4-player games with a 10 VP win condition** (the canonical competitive format). Expansions (Cities & Knights, Explorers & Pirates, etc) and games under different rules (different VP thresholds, player counts, bot players, gold tiles, friendly robber, non-standard karma or discard rules) were identified and excluded during cleaning.
+
+---
+
+![Image](https://github.com/user-attachments/assets/6ae03100-bbea-4f8e-a38f-2e03e7d70686)
 
 ---
 
@@ -13,8 +17,8 @@ An end-to-end data science project extracting, engineering, cleaning and modelli
 The project is structured around three interconnected goals:
 
 1. **General data exploration** — understand the basic statistical patterns around winning
-2. **Win driver analysis** — identify and quantify which game features most strongly explain a win
-3. **Predictive modelling** — build algorithms that predict the winner at 50% and 75% of the game, and use the full end-game feature set to decode the main structural drivers of a win
+2. **Win driver analysis** — build algorithms to identify and quantify which game features are the main structural drivers of a win
+3. **Predictive modelling** — construct models that attempt to minimize the variance remaining at 50% and 75% of the game and sucessfully predict the winner
 
 ---
 
@@ -23,21 +27,21 @@ The project is structured around three interconnected goals:
 | File | Description |
 |---|---|
 | `jsonstructure.ipynb` | Raw JSON schema exploration and mapping |
-| `jsonextraction.ipynb` | Full extraction pipeline — 147 variables per player per game |
+| `jsonextraction.ipynb` | Full extraction pipeline  |
 | `parquetcleaning.ipynb` | 66-check coherence audit, validation, and cleaning |
 | `catan_50model.ipynb` | EDA, feature engineering, and winner prediction at 50% game completion |
-| `catan_75model.ipynb` | Winner prediction at 75% — evolution checkpoint with advanced feature engineering |
-| `catan_100model.ipynb` | End-game feature attribution — what variables most predict winning |
-| `catan_complete.parquet` | Full extracted dataset — all 147 engineered variables |
+| `catan_75model.ipynb` | EDA, feature engineering, and winner prediction at 75% game completion |
+| `catan_101model.ipynb` | End-game prediction and feature attribution — what variables most predict winning |
+| `catan_complete.parquet` | Full extracted dataset: output of `jsonextraction.ipynb` |
 | `catan_cleaned.parquet` | Final clean dataset ready for analysis |
 
 ---
 
 ## Data Source
 
-- **Origin:** [github.com/Catan-data/dataset](https://github.com/Catan-data/dataset) — 43,947 anonymised four-player games from Colonist.io
+- **Origin:** [github.com/Catan-data/dataset](https://github.com/Catan-data/dataset), with 43,947 anonymised four-player games from Colonist.io
 - **Format:** One JSON file per game (~6.9 GB uncompressed)
-- **Privacy:** Fully anonymised — no usernames, no user IDs, no country codes; player colours, all game events, and board states preserved
+- **Privacy:** Fully anonymised: no usernames, no user IDs, no country codes; player colours, all game events, and board states preserved
 
 ```bash
 tar -xzf games.tar.gz
@@ -59,16 +63,16 @@ Each row represents **one player in one game**. The final clean dataset contains
 | Rows | 171,402 | 161,604 |
 | Games | 43,947 | 40,413 |
 | Dropped | — | ~7,800 rows / ~3,500 games |
-| Variables | 147 | 147 |
+
 
 ### Variables (147)
 
-The **Level** column indicates whether a variable is identical for all four players in a game (Game) or varies per player (Player). Validated empirically on both a 200-game random sample and the full dataset. Variables marked with `*` are player-level by definition but are empirically near-zero across the entire clean dataset — see notes below the table.
+The **Level** column indicates whether a variable is identical for all four players in a game (Game) or varies per player (Player).
 
 | # | Variable | Description | Level |
 |---|---|---|---|
 | 1 | `game_id` | Unique game identifier | Game |
-| 2 | `start_time` | Game start timestamp (ISO 8601) | Game |
+| 2 | `start_time` | Game start timestamp | Game |
 | 3 | `total_turns` | Total number of turns in the game | Game |
 | 4 | `game_duration_ms` | Game duration in milliseconds | Game |
 | 5 | `victory_points_to_win` | VP threshold to win (always 10 after cleaning) | Game |
@@ -129,26 +133,26 @@ The **Level** column indicates whether a variable is identical for all four play
 | 60 | `total_ore_drawn` | Total ore drawn from bank this game | Game |
 | 61 | `total_lumber_drawn` | Total lumber drawn from bank this game | Game |
 | 62 | `total_dev_cards_drawn` | Total dev cards drawn from bank this game | Game |
-| 63 | `total_knights_in_game` | Knight cards drawn this game (enum 10+11) | Game |
-| 64 | `total_vp_cards_in_game` | VP dev cards drawn this game (enum 13) | Game |
-| 65 | `total_monopoly_in_game` | Monopoly cards drawn this game (enum 12) | Game |
-| 66 | `total_road_building_in_game` | Road Building cards drawn this game (enum 14) | Game |
-| 67 | `total_year_of_plenty_in_game` | Year of Plenty cards drawn this game (enum 15) | Game |
-| 68 | `events_settlements_built` | Total settlements placed (setup + mid-game). Can exceed 5 — settlements return to supply on city upgrade and can be re-placed. Identity: `events_settlements_built == vp_settlements + events_cities_built` holds 474/474. | Player |
-| 69 | `events_cities_built` | Cities placed (mid-game only, type=5, pieceEnum=3) | Player |
+| 63 | `total_knights_in_game` | Knight cards drawn this game | Game |
+| 64 | `total_vp_cards_in_game` | VP dev cards drawn this game | Game |
+| 65 | `total_monopoly_in_game` | Monopoly cards drawn this game | Game |
+| 66 | `total_road_building_in_game` | Road Building cards drawn this game | Game |
+| 67 | `total_year_of_plenty_in_game` | Year of Plenty cards drawn this game | Game |
+| 68 | `events_settlements_built` | Total settlements placed (setup + mid-game) | Player |
+| 69 | `events_cities_built` | Cities placed | Player |
 | 70 | `events_roads_built` | Total roads placed (setup + mid-game) | Player |
 | 71 | `events_first_city_turn` | Turn number of first city built (−1 if never) | Player |
-| 72 | `events_bank_trades` | Times player traded with bank/port (event type 116) | Player |
-| 73 | `events_player_trades` | Times player traded with another player as proposer (event type 115) | Player |
-| 74 | `events_knights_played` | Knight cards played (event type 20, cardEnum 10/11) | Player |
-| 75 | `events_vp_cards_played` | VP cards revealed (event type 20, cardEnum 13) — may undercount | Player |
-| 76 | `events_monopoly_played` | Monopoly cards played (event type 20, cardEnum 12) | Player |
-| 77 | `events_road_building_played` | Road Building cards played (event type 20, cardEnum 14) | Player |
-| 78 | `events_year_of_plenty_played` | Year of Plenty cards played (event type 20, cardEnum 15) | Player |
-| 79 | `events_robber_moved` | Times robber was moved this game (type=49, from=None) — game-level event | Game |
-| 80 | `events_times_discarded` | Times player discarded cards on 7 (event type 55) | Player |
+| 72 | `events_bank_trades` | Times player traded with bank/port | Player |
+| 73 | `events_player_trades` | Times player traded with another player as proposer  | Player |
+| 74 | `events_knights_played` | Knight cards played | Player |
+| 75 | `events_vp_cards_played` | VP cards revealed  | Player |
+| 76 | `events_monopoly_played` | Monopoly cards played | Player |
+| 77 | `events_road_building_played` | Road Building cards played | Player |
+| 78 | `events_year_of_plenty_played` | Year of Plenty cards played | Player |
+| 79 | `events_robber_moved` | Times robber was moved this game | Game |
+| 80 | `events_times_discarded` | Times player discarded cards on 7 | Player |
 | 81 | `starting_settlement_1` | Corner ID of first starting settlement | Player |
-| 82 | `starting_settlement_2` | Corner ID of second starting settlement (null in game 134353330 — abandoned during setup) | Player |
+| 82 | `starting_settlement_2` | Corner ID of second starting settlement | Player |
 | 83 | `starting_pip_score` | Sum of pip values of all adjacent starting tiles across both settlements | Player |
 | 84 | `starting_resource_diversity` | Count of unique resources adjacent to starting settlements | Player |
 | 85 | `has_lumber_start` | Access to lumber at start (bool) | Player |
@@ -159,25 +163,25 @@ The **Level** column indicates whether a variable is identical for all four play
 | 90 | `has_road_resources` | Has both lumber AND brick at start (bool) | Player |
 | 91 | `has_city_resources` | Has both ore AND grain at start (bool) | Player |
 | 92 | `vp_total` | settlements×1 + cities×2 + vp_cards×1 + army×2 + road×2 | Player |
-| 93 | `achieved_largest_army` | Player held Largest Army at game end (bool) — empirically identical to `vp_largest_army` in clean dataset; see note below | Player |
-| 94 | `achieved_longest_road` | Player held Longest Road at game end (bool) — empirically identical to `vp_longest_road` in clean dataset; see note below | Player |
+| 93 | `achieved_largest_army` | Player held Largest Army at game end (bool) — empirically identical to `vp_largest_army` in clean dataset | Player |
+| 94 | `achieved_longest_road` | Player held Longest Road at game end (bool) — empirically identical to `vp_longest_road` in clean dataset | Player |
 | 95 | `dev_card_efficiency` | `dev_cards_used / dev_cards_bought` (ratio 0–1) | Player |
 | 96 | `trade_success_rate` | `successful_trades / proposed_trades` (ratio 0–1) | Player |
 | 97 | `seven_ratio` | `dice_count_7 / total_dice_rolls` (robber roll frequency) — game-level because dice are shared | Game |
 | 98 | `income_per_turn` | `total_resource_income / total_turns` | Player |
 | 99 | `vp_per_turn` | `vp_total / total_turns` (scoring pace) | Player |
-| 100 | `resources_per_city` | `rolling_income / (vp_cities + 1)` — excluded from 100% model; see leakage note | Player |
+| 100 | `resources_per_city` | `rolling_income / (vp_cities + 1)`  | Player |
 | 101 | `income_rank_in_game` | Rank by `total_resource_income` within game (1=highest) | Player |
 | 102 | `vp_rank_in_game` | Rank by `vp_total` within game (1=highest) | Player |
 | 103 | `starting_pip_score_1` | Pip score of first starting settlement | Player |
 | 104 | `starting_pip_score_2` | Pip score of second starting settlement | Player |
-| 105 | `first_to_city` | First player in game to build a city (bool) — derived from `events_first_city_turn`: lowest non-(−1) value per game | Player |
-| 106 | `player_brick_drawn` | Brick from dice rolls + starting settlements (type 47 events) | Player |
+| 105 | `first_to_city` | First player in game to build a city (bool)  | Player |
+| 106 | `player_brick_drawn` | Brick from dice rolls + starting settlements | Player |
 | 107 | `player_wool_drawn` | Wool from dice rolls + starting settlements | Player |
 | 108 | `player_grain_drawn` | Grain from dice rolls + starting settlements | Player |
 | 109 | `player_ore_drawn` | Ore from dice rolls + starting settlements | Player |
 | 110 | `player_lumber_drawn` | Lumber from dice rolls + starting settlements | Player |
-| 111 | `player_brick_from_trades` | Brick from bank/port trades + Year of Plenty (types 116 + 21) | Player |
+| 111 | `player_brick_from_trades` | Brick from bank/port trades + Year of Plenty | Player |
 | 112 | `player_wool_from_trades` | Wool from bank/port trades + Year of Plenty | Player |
 | 113 | `player_grain_from_trades` | Grain from bank/port trades + Year of Plenty | Player |
 | 114 | `player_ore_from_trades` | Ore from bank/port trades + Year of Plenty | Player |
@@ -187,29 +191,29 @@ The **Level** column indicates whether a variable is identical for all four play
 | 118 | `player_grain_total_from_bank` | Total grain from bank | Player |
 | 119 | `player_ore_total_from_bank` | Total ore from bank | Player |
 | 120 | `player_lumber_total_from_bank` | Total lumber from bank | Player |
-| 121 | `first_to_longest_road` | First player to claim Longest Road (bool) — type 66 events | Player |
-| 122 | `first_to_largest_army` | First player to claim Largest Army (bool) — type 66 events | Player |
+| 121 | `first_to_longest_road` | First player to claim Longest Road (bool) | Player |
+| 122 | `first_to_largest_army` | First player to claim Largest Army (bool) | Player |
 | 123 | `settlements_at_25pct` | Active settlements at 25% of game (net of city upgrades) | Player |
 | 124 | `cities_at_25pct` | Cities on board at 25% | Player |
-| 125 | `has_longest_road_at_25pct` | Holds Longest Road at 25% (bool) — near-zero variance in practice* | Player* |
-| 126 | `has_largest_army_at_25pct` | Holds Largest Army at 25% (bool) — near-zero variance in practice* | Player* |
-| 127 | `dev_vps_at_25pct` | VP dev cards held at 25% (`victoryPointsState` key `"2"`) | Player |
+| 125 | `has_longest_road_at_25pct` | Holds Longest Road at 25% (bool) | Player |
+| 126 | `has_largest_army_at_25pct` | Holds Largest Army at 25% (bool) | Player |
+| 127 | `dev_vps_at_25pct` | VP dev cards held at 25% | Player |
 | 128 | `vp_at_25pct` | VP at 25%: settlements+cities+LR+LA+dev_vps | Player |
-| 129 | `is_leading_at_25pct` | Highest VP at 25% (bool; ties → both True) | Player |
+| 129 | `is_leading_at_25pct` | Highest VP at 25% (bool; if tie → both True) | Player |
 | 130 | `settlements_at_50pct` | Active settlements at 50% | Player |
 | 131 | `cities_at_50pct` | Cities at 50% | Player |
 | 132 | `has_longest_road_at_50pct` | Holds Longest Road at 50% (bool) | Player |
 | 133 | `has_largest_army_at_50pct` | Holds Largest Army at 50% (bool) | Player |
 | 134 | `dev_vps_at_50pct` | VP dev cards held at 50% | Player |
 | 135 | `vp_at_50pct` | VP at 50%: settlements+cities+LR+LA+dev_vps | Player |
-| 136 | `is_leading_at_50pct` | Highest VP at 50% (bool; ties → both True) | Player |
+| 136 | `is_leading_at_50pct` | Highest VP at 50% (bool; if tie → both True) | Player |
 | 137 | `settlements_at_75pct` | Active settlements at 75% | Player |
 | 138 | `cities_at_75pct` | Cities at 75% | Player |
 | 139 | `has_longest_road_at_75pct` | Holds Longest Road at 75% (bool) | Player |
 | 140 | `has_largest_army_at_75pct` | Holds Largest Army at 75% (bool) | Player |
 | 141 | `dev_vps_at_75pct` | VP dev cards held at 75% | Player |
 | 142 | `vp_at_75pct` | VP at 75%: settlements+cities+LR+LA+dev_vps | Player |
-| 143 | `is_leading_at_75pct` | Highest VP at 75% (bool; ties → both True) | Player |
+| 143 | `is_leading_at_75pct` | Highest VP at 75% (bool; if tie → both True) | Player |
 | 144 | `port_accesses_total` | Number of distinct ports accessed by player (0–9) | Player |
 | 145 | `first_port_access_turn` | Turn when first port access was established (−1 if never) | Player |
 | 146 | `has_port_access_at_50` | Player had established port access by the 50% mark (bool) | Player |
@@ -217,9 +221,7 @@ The **Level** column indicates whether a variable is identical for all four play
 
 **Notes on specific variables:**
 
-`seven_ratio` is game-level — computed from `dice_count_7 / total_dice_rolls`, dice are shared across all players in a game.
-
-`has_largest_army_at_25pct` and `has_longest_road_at_25pct` are technically player-level but are empirically near-zero variance (0.000023 and 0.000348 respectively) across the full clean dataset — no player claims either achievement by the 25% mark in virtually any game. Both are noise features.
+`has_largest_army_at_25pct` and `has_longest_road_at_25pct` are technically player-level but are empirically near-zero variance (0.000023 and 0.000348 respectively) across the full clean dataset, as no player claims either achievement by the 25% mark in virtually any game. 
 
 `achieved_largest_army` and `achieved_longest_road` were engineered as "ever held at any point" flags but validated on the full dataset: 0 cases of achieved=1 and vp=0 for either. In the clean dataset these are functionally end-game holder flags, not ever-held flags.
 
@@ -229,40 +231,38 @@ Several variables are constant across the entire dataset after cleaning: `victor
 
 **Starting position pip scores** follow standard Catan probabilities (6/8 = 5 pips, 5/9 = 4, 4/10 = 3, 3/11 = 2, 2/12 = 1, 7 = 0). Corner adjacency geometry uses (x, y, z): z=0 adjacent to (x,y), (x+1,y), (x,y+1); z=1 adjacent to (x,y), (x−1,y+1), (x,y+1). Individual pip scores per settlement computed separately and merged back.
 
-**Snapshot computation** fires at `completedTurns ≥ floor(totalTurns × pct)` via full event log replay. Longest Road: DFS on each player's road adjacency graph, opponent settlements block the chain, ≥5 roads required, validated 99.2% vs end-game. Largest Army: ≥3 knights AND strictly more than all other players, first-claimer-retains-on-tie, validated 100% vs end-game. VP dev cards tracked via `victoryPointsState` key "2" — server-side count as cards are bought not when revealed; monotonically non-decreasing; validated 100%.
+**Snapshot computation** fires at `completedTurns ≥ floor(totalTurns × pct)` via full event log replay. Longest Road: ≥5 roads required, first-claimer-retains-on-tie, validated vs end-game. Largest Army: ≥3 knights AND strictly more than all other players, first-claimer-retains-on-tie, validated 100% vs end-game. VP dev cards tracked via `victoryPointsState` key "2" — server-side count as cards are bought not when revealed; monotonically non-decreasing; validated 100%. In the board game, these cards might not be revealed when obtained. However, they were counted as a victory point the moment obtained by the player in this analysis.
 
 **Port access** sourced from `portEdgeStates` in `initialState.mapState`. 9 ports per game: 4× generic 3:1, one each of brick/grain/ore/lumber/wool 2:1. Port edges mapped to 2 endpoint corners via `edge_to_corners` — adjacency rules derived empirically from 895 setup pairs with 0 errors. 1,188/1,188 port edges validated.
 
-### Known Data Quirks
+### Data Quirks and limitations
 
-- **`rolling_income` inconsistency:** 88% of players: diff = +3 vs `player_X_drawn`; 12%: diff = 0. Server-version difference, not a code bug.
+- **`rolling_income` inconsistency:** 88% of players: diff = +3 vs `player_X_drawn`; 12%: diff = 0. In some games the starting resources before the first dice roll were counted as `rolling_income` while in others they were not. That explains the +3 difference (the 3 starting cards). Server/game-version difference, not a code bug.
 - **`player_X_drawn` naming:** Only covers dice production + starting resources (type 47 events). Gap with `total_X_drawn` explained by type 116 + type 21 events.
-- **Dev card enum 10:** Never appears — only enum 11 is used for knights. Dead code but harmless.
-- **Dev card label swap:** Enums 12 and 13 mislabelled in source. Standard deck has 5 VP cards and 2 monopoly cards but raw counts were reversed; `events_monopoly_played` always 0. Column names swapped to correct.
-- **VP key swap:** Source dataset README had VP dictionary keys 2/3/4 swapped. Identified empirically — 121/132 winners reach the target with the corrected mapping vs. 0 with the original.
-- **Game 134353330:** Abandoned during setup. Both players have `starting_settlement_2 = null` — the only 2 null values in the full dataset.
-- **`events_settlements_built` can exceed 5:** Correct per Catan rules — settlements return to supply on city upgrade. Max observed: 9.
-- **Dice rolls vs. total turns:** 4-player games consistently show diff = −8 (8 setup turns, no dice). Six games show diff = −9, likely disconnect/reconnect.
-- **35 unparsed event types:** Mostly UI and state sync events. No extracted data is lost.
+- **Dev card enum 10:** Never appears — only enum 11 is used for knights. Likely to be related to non-vanilla versions, harmless.
+- **Dev card label swap:** Enums 12 and 13 mislabelled in source. Standard deck has 5 VP cards and 2 monopoly cards but raw counts were reversed; Column names swapped to correct.
+- **Incomplete Metadata:** The lack of information regarding not only type events but specifically the difference in version being played and/or expansion used made the extraction and cohesion validations harder than originally believed. Not only are these informations not originally present but the variable `game_type` does not do a good job with the clear border between different games. For example, the remaining games ( which adhere to all vanilla rules) have 4 different `game_type` values: 6,5,3,8. Not only that, but the majority of games deemed uncoherent for the current objetive also belonged to these `game_type`. The lack of clarity for vanilla games vs others made the process more tedious than originally considered.
 
 ### Validation Summary
 
 | Check | Result |
 |---|---|
-| VP key mapping (corrected) | 121/132 winners reach target; 0 false ties |
-| Building identity: `events_settlements_built == vp_settlements + events_cities_built` | 474/474 |
-| `successful_trades == events_player_trades` | 474/474 |
-| `player_X_total_from_bank` sum == `total_X_drawn` per game (all 5 resources) | 132/132 games |
+| Building identity: `events_settlements_built == vp_settlements + events_cities_built` | ✓ |
+| `successful_trades == events_player_trades` | ✓ |
+| `player_X_total_from_bank` sum == `total_X_drawn` per game (all 5 resources) | ✓ |
 | Snapshot Longest Road vs. end-game | 470/474 (99.2%; 4 genuine tie-break edge cases) |
-| Snapshot Largest Army vs. end-game | 474/474 (100%) |
-| `achieved_longest_road` vs `vp_longest_road` mismatches | 0 across full dataset (161,604 rows) |
-| `achieved_largest_army` vs `vp_largest_army` mismatches | 0 across full dataset (161,604 rows) |
-| Winner uniqueness — exactly 1 per game | ✓ |
-| VP total formula reconstruction | 0 mismatches |
-| Dev cards used ≤ bought, knights played ≤ dev cards bought | 0 violations |
-| Cities ≤ 4, roads ≤ 15, total dev cards ≤ 25 per game | Max exactly at limits ✓ |
-| Port edge → corner mapping | 1,188/1,188 valid |
-| Resource stats and activity stats internal consistency | 0 mismatches |
+| Snapshot Largest Army vs. end-game | 474/474 (100%) ✓ |
+| `achieved_longest_road` vs `vp_longest_road` mismatches | 0 across full dataset (161,604 rows) ✓ |
+| `achieved_largest_army` vs `vp_largest_army` mismatches | 0 across full dataset (161,604 rows) ✓ |
+| Winner uniqueness | ✓ |
+| VP total formula reconstruction | ✓ |
+| Dev cards used ≤ bought, knights played ≤ dev cards bought | ✓ |
+| Cities ≤ 4, roads ≤ 15, total dev cards ≤ 25 per game | ✓ |
+| Port edge → corner mapping | 1,188/1,188 valid ✓ |
+| Resource stats and activity stats internal consistency | 0 mismatches ✓ |
+
+### See `parquetcleaning.ipynb` for additional information.
+
 
 ---
 
