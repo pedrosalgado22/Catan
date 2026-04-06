@@ -424,7 +424,9 @@ Among the 4,811 games the best ensemble called incorrectly:
 | 3rd | 1,570 | 32.6% |
 | 4th | 1,116 | 23.2% |
 
-Looking at the cumulative correctiveness (Partial-credit formula used: Top1 + miss_rate*(0.6*Rank2 + 0.3*Rank3 + 0.1*Rank4)) :
+Looking at the cumulative correctiveness:
+
+> Partial-credit formula used: Top1 + miss_rate*(0.6*Rank2 + 0.3*Rank3 + 0.1*Rank4)
 
 ---
 
@@ -474,9 +476,7 @@ Cities are, without surprise, the leading important aspect, topping permutation 
 
 The models also attribute some non-negligible importance to `play_order_position`, with values between 0.0048 and 0.0071, with the permutation importance suggesting there is a real but modest effect of turn order on winning probability at the 50% mark.
 
-Settlements at 50% are a signal of what you have not done. Given that settlements and cities have a correlation of −0.74 at the 50% snapshot (from the multicollinearity analysis — players building wide vs. building tall), more settlements at 50% largely means fewer cities. The model is picking up that settlement count at this horizon is partly a proxy for not having urbanised yet. Wide vs. tall is a genuine strategic trade-off in Catan, and the models seem to prefer tall.
-
-One interesting fact in line with everything so far: the maximum permutation accuracy drop here is 0.044 (4.4 pp). At the 100% model, there are 5 predictors alone with bigger permutation drops. That comparison summarises the entire 50% model limitation in one number. Every feature available at the halfway snapshot is a shadow of the actual behavioural variables that drive winning. You can see the board, but you cannot see how much a player has spent, how many roads they have built over the full game, or how efficiently they have deployed their dev cards.
+Settlements at 50% are a signal of what you have not done. Given that settlements and cities have a correlation of −0.74 at the 50% snapshot, more settlements at 50% largely means fewer cities. The model is picking up that settlement count at this horizon is partly a proxy for not having urbanised yet. Wide vs. tall is a genuine strategic trade-off in Catan, and the models seem to prefer tall.
 
 ---
 
@@ -484,49 +484,72 @@ One interesting fact in line with everything so far: the maximum permutation acc
 
 ---
 
+One interesting fact in line with everything so far: the maximum permutation accuracy drop here is 0.044 (4.4 pp). At the 100% model, there are 5 predictors alone with bigger permutation drops. That comparison summarises the entire 50% model limitation in one number. Every feature available at the halfway snapshot is a shadow of the actual behavioural variables that drive winning. You can see the board, but you cannot see how much a player has spent, how many roads they have built over the full game, or how efficiently they have deployed their dev cards.
+
+---
+
+<img width="1078" height="527" alt="Image" src="https://github.com/user-attachments/assets/77d61ec3-00e1-4a78-92c8-f038cca9bd7b" />
+
+---
+
+
 ## 75% Model (`catan_75model.ipynb`)
 
-The 75% model is a direct re-run of the 50% model framework adjusted to the new time horizon — same model families, same evaluation methodology, same game-level accuracy metric. The notebook structure is intentionally parallel. The key differences are the feature set, which now uses the 75% snapshot as its primary horizon, and a more advanced set of engineered features only meaningful at this later game stage. Reduces from 147 to **45 selected columns**.
+The 75% model is a direct re-run of the 50% model framework adjusted to a new time horizon, with the same model families, same evaluation methodology, same game-level accuracy metric. The key differences are the feature set, which now also uses the 75% snapshot information and a more advanced set of engineered features more meaningful at this later game stage. The notebook structure is intentionally parallel and with the purpose of finding new patterns and information that change substantially from `catan_50model.ipynb`, serving as a continuation of the latter.
 
 ### Baselines — 75% Model
+
+A similar Baseline analysis to the one done in `catan_50model.ipynb` gives us similar results as before, which is even more interesting:
+
+---
+
+<img width="1112" height="515" alt="Image" src="https://github.com/user-attachments/assets/dac6b8e4-d608-408a-b083-fa004e8e8d57" />
+
+---
+
+Despite the percentage of the leader being the winner increasing by 5.83%, the percentage including ties actually decreased.
+
+---
+
+<img width="986" height="539" alt="Image" src="https://github.com/user-attachments/assets/3898f46f-c44e-44aa-aadd-25c80bc1bfd2" />
+
+---
+
+While the first part makes sense, since as the game progresses so does the standard deviation across all players' Victory Points, making ties less frequent, the fact that the percentage of leader including ties actually marginally drops shows the amount of variance available in a game of Catan. A model that guesses that the leader at three quarters of the game wins would be right less than 40% of the time, while a model that also correctly guesses the winner in 100% of the ties would be correct about the final winner less often than a model capable of doing the same at 50%. However, since there are fewer ties and fewer 3/4-way ties, the model is expected to get closer to that baseline than the previous one.
+
+---
+
+<img width="990" height="590" alt="Image" src="https://github.com/user-attachments/assets/3525baa0-8bf2-496a-99a9-4b293d21d352" />
+
+---
+
 
 | Baseline | Accuracy |
 |---|---|
 | Random (1 of 4 players) | 25.00% |
-| VP leader at 75% wins the game | *[placeholder — exact figure to be confirmed]* |
-| Any tied max-VP player at 75% wins | *[placeholder]* |
+| VP leader at 75% wins the game | 39.87% |
+| Any tied max-VP player at 75% wins | 57.47% |
 
-*[Placeholder — LLM ceiling estimates and additional baseline commentary to be added.]*
 
 ### New Engineered Features — 75% Model
 
-The `FeatureEngineer` class for the 75% model generates over 40 derived features from the snapshot data, including all trajectory and gap features from the 50% model extended to the 75% horizon, plus:
+The `FeatureEngineer` class for the 75% model generates over 40 derived features from the snapshot data, including all trajectory and gap features from the 50% model extended to the 75% horizon, plus some new ones to try to mitigate the lack of predictive data recognised in the previous model, such as the `unstealable_vp` / `stealable_vp` split, the most conceptually interesting new addition. 
+
+A player who has built their score into permanent structures is in a fundamentally different position from a player who holds Longest Road and Largest Army at 3 quarters of the game, structurally fragile conquests. 
+
+Some of the new features engineered at 75_model are:
+
 
 | Feature | Description |
 |---|---|
-| `unstealable_vp` | Permanent VP no opponent can take — settlements and cities cannot be lost; VP dev cards cannot be stolen. Computed at all three snapshot horizons. Hard floor of a player's final score. |
-| `stealable_vp` | VP that can be claimed by an opponent — Longest Road and Largest Army (2 VP each) can both be taken. Computed at all three snapshot horizons. The fragile portion of a player's score. |
-| `vp_acceleration` | Rate of VP gain between consecutive snapshots — positive means building momentum into the final stretch. |
-| `pip_score_imbalance` | How lopsided the two starting settlements are. A very lopsided start means one settlement is doing most of the work. |
-| `pip_score_min` | Strength of the weaker starting settlement. A strong overall pip score with a very weak second settlement may be more vulnerable to unlucky dice. |
-| `lead_count` | How many of the three snapshots (25%, 50%, 75%) the player was leading — 0 to 3. Consistently leading is different from surging late. |
-| `vp_rank` | Actual VP rank within the game at each snapshot — full ordinal position (1st–4th), not binary. |
-| `rank_improvement` | Whether the player improved their VP rank between consecutive snapshots — captures momentum. |
+| `unstealable_vp` | Hard floor of a player's final score. Settlements and cities cannot be lost, VP dev cards cannot be stolen. |
+| `stealable_vp` | The fragile portion of a player's score. VP that can be claimed by an opponent (Longest Road and Largest Army (2 VP each)) |
+| `vp_acceleration` | Rate of VP gain between consecutive snapshots to capture recent momentum |
+| `pip_score_imbalance` | How lopsided the two starting settlements are. |
+| `lead_count` | How many of the three snapshots (25%, 50%, 75%) the player was leading. Consistently leading is different from a late surge. |
+| `vp_rank` | Actual VP rank within the game at each snapshot |
+| `rank_improvement` | Whether the player improved their VP rank between consecutive snapshots |
 
-The `unstealable_vp` / `stealable_vp` split is the most conceptually interesting new addition. A player who has built their score into permanent structures is in a fundamentally different position from a player who holds Longest Road and Largest Army but has fewer buildings — the latter's lead is structurally fragile. `has_longest_road_at_25pct` and `has_largest_army_at_25pct` are confirmed near-zero variance (0.000348 and 0.000023) — noise features in this dataset.
-
-### Models & Tuning — 75% Model
-
-Four classifiers trained: **Random Forest**, **Extra Trees**, **XGBoost**, **Logistic Regression**. Same hyperparameter tuning approach as the 50% model. Best hyperparameters found:
-
-- **XGBoost:** max_depth=7, learning_rate=0.014, n_estimators=871, colsample_bytree=0.97, subsample=0.73, reg_lambda=18.2, reg_alpha=0.0007
-- **Logistic Regression:** C=0.00996 (strong regularisation)
-- **Extra Trees:** max_depth=13, balanced class_weight, 658 estimators, sqrt features, min_samples_leaf=7
-- **Random Forest:** max_depth=15, balanced class_weight, 698 estimators, log2 features, min_samples_leaf=8
-
-Isotonic calibration applied post-tuning. Ensembles: hard voting, soft voting, weighted soft voting [3, 3, 5, 4] (RF, ET, XGB, LR), OOF stacking.
-
-Training data: **129,281 rows across 32,330 unique games** — exactly 4 rows per game. 25.01% base rate for winners, 74.99% for losers.
 
 ### Results — 75% Model
 
@@ -535,29 +558,26 @@ Training data: **129,281 rows across 32,330 unique games** — exactly 4 rows pe
 | Extra Trees | 47.45% |
 | Random Forest | 47.58% |
 | Logistic Regression | 47.95% |
-| **XGBoost** | **48.49%** ← best single model |
+| **XGBoost** | **48.49%** 
 
 | Ensemble | Test Accuracy |
 |---|---|
-| Soft Voting (equal weights) | 48.16% |
-| Weighted Soft Voting (RF=3, ET=3, XGB=5, LR=4) | 48.15% |
+| Soft Voting | 48.25% |
+| Weighted Soft Voting (RF=3, ET=3, XGB=5, LR=4) | 48.16% |
 | **Hard Voting** | **48.48%** |
 | XGBoost (tuned, test) | 48.43% |
-| OOF Stacking (meta Logistic Regression) | 47.95% |
+| OOF Stacking | 47.95% |
 
-Best result **48.48%** — **8.56 pp improvement over the VP-leader-at-75% baseline**, 8 pp above the 50% model best. OOF stacking at 47.95% is a 0.48 pp loss vs. XGBoost alone — analysis shows only 19.3% of games have all four models agreeing on the winner, meaning the meta-learner has little exploitable signal from the disagreement. Generalisation gap: **−0.06%** (CV 48.49% vs test 48.43%) — effectively zero, confirming the ceiling is genuine and not overfitting.
+Best result: **48.48%**, **8.56 pp improvement over the VP-leader-at-75% baseline**. In general, this is a pretty unenthusiastic improvement over the 50_model, with the added features and the smaller leftover variance only allowing for an increase in accuracy similar to the increase in the lower baseline.
 
-**Row-level diagnostics (not the primary metric):**
+---
 
-| Metric | Value |
-|---|---|
-| Row-level accuracy | 75.94% |
-| Precision (winner class) | 55.99% |
-| Recall (winner class) | 17.69% |
+<img width="1182" height="539" alt="Image" src="https://github.com/user-attachments/assets/bdb3c302-6b88-4327-ba1e-a7d33e36c287" />
 
-Row-level accuracy is only 0.95 pp above the naive "predict everyone a loser" baseline of 74.99% — all gains are from game-level ranking, not row-level classification.
 
-Predicted probability distribution: mean P(winner) = 0.2488, median = 0.2317, std dev = 0.1617. Only 18.7% of predictions fall in the uncertain 0.4–0.6 range. Zero probability ties across all 8,083 test games. Among the 4,168 games XGBoost called incorrectly:
+---
+
+Among the 4,168 games XGBoost called incorrectly:
 
 | True winner ranked | Games | Share |
 |---|---|---|
@@ -565,26 +585,64 @@ Predicted probability distribution: mean P(winner) = 0.2488, median = 0.2317, st
 | 3rd | 1,292 | 31.0% |
 | 4th | 692 | 16.6% |
 
-The 52.4% rank-2 figure (vs. 44.2% in the 50% model) shows the 75% model is getting closer in its misses. Weighted partial credit (rank-2 = 0.6 pts, rank-3 = 0.3 pts, rank-4 = 0.1 pts) yields approximately **65–67%**.
+Looking at the cumulative correctiveness:
 
-| Coverage rule | Result |
-|---|---|
-| Top-1 strict game-level accuracy | 48.43–48.48% |
-| Top-2 | *[placeholder]* |
-| Top-3 | *[placeholder]* |
-| Top-4 | 100% |
+
+
+
+
+<img width="1078" height="578" alt="Image" src="https://github.com/user-attachments/assets/7085a903-49e2-4f6d-8f94-620ea693a06e" />
+
+---
+
+ A similar wall to the previous predictive attempt was reached in this algorithm as well, in which no different strategy, feature or model would break the 48% mark, where the same data availability limitation applies. The new engineered features add some signal but do not break through the structural limit.
+
+---
+
+<img width="1734" height="978" alt="Image" src="https://github.com/user-attachments/assets/7d6b5f1e-8a3a-482f-8045-5d7e167cbc0a" />
+
+---
+
 
 ### Confusion Matrix — 75% Model
 
-*[Placeholder — confusion matrix visualisation and discussion. Recall at 17.69% is substantially higher than the 50% model's 2%, reflecting more confident probability separation at the later game state. The 50% → 75% → 100% confusion matrix evolution is one of the clearest illustrations of what additional game information does to the model's internal confidence.]*
+All families got increasingly more comfortable in predicting a winner at row level, displaying much higher recalls for all algorithms:
 
-### Feature Importance — 75% Model
 
-*[Placeholder — feature importance results to be documented. Key questions: does `unstealable_vp` rank above raw VP figures? Does `vp_acceleration` carry signal beyond snapshot lead flags? Does `lead_count` add anything beyond individual snapshot leading indicators? Does `pip_score_imbalance` or `pip_score_min` surface after controlling for overall pip score?]*
 
-### The Feature Ceiling — 75% Model
+<img width="1578" height="488" alt="Image" src="https://github.com/user-attachments/assets/0e40a0d8-4723-48aa-8b92-05bb2d91c26b" />
 
-All four families cluster between 47.45% and 48.49% in CV — a 1 pp spread, all test results between 47.95% and 48.48%, all ensembles between 48.15% and 48.48%. Same pattern as the 50% model, shifted 8 pp higher. The 75% ceiling is **48%, not 40%** — but it is still a ceiling, and the same data availability limitation applies. The new engineered features add some signal but do not break through the structural limit. Breaking it requires tracking cumulative action stats at snapshot time — that is the data gap.
+---
+
+0.00 means the algorithm is certain a specific row is not the winner, while 1.00 means it is 100% confident a player is the winner. At the 75% level we can see that the model starts to gain higher confidence in predicting winners, as well as a bigger percentage in being certain of losers (had more 0–0.2 probability predictions at the 75_model (23.5%) than at the 50% level (22.1%)). Despite still being a generally unconfident algorithm (with the majority of rows sitting in its uncertainty spectrum), its more spread distribution and allocation of predictions in the extremes shows its growing confidence:
+
+---
+
+<img width="1078" height="527" alt="Image" src="https://github.com/user-attachments/assets/39934878-114a-4742-8aa4-85467958831e" />
+
+---
+
+### Feature Importance — 75% Model & Updated Findings from 50_model
+
+
+<img width="1780" height="611" alt="Image" src="https://github.com/user-attachments/assets/542d7a39-c34c-4106-8875-125d1fd92053" />
+
+---
+
+1. `unstealable_vp_75`, a newly engineered feature that did not exist in the 50% model, immediately dominates feature importance across all models, ahead of general cities count and even straight-up VP count. This displays that the models seem to agree with the hypothesis that a player who has built their score into permanent structures is in a fundamentally different position from a player holding the same VP through Longest Road and Largest Army. The contrast between stealable and unstealable also displays a severe difference between the two. 
+Despite the obvious fact that unstealable points would always be more valuable than stealable (since stealable is at most 4/10 of the points, while you could technically win with 10/10 unstealable points), I would have believed that stealable importance would at least be reasonably below unstealable. After all, those stealable conquests could in a lot of games signify the gap between winners and losers, since everyone starts with 2 settlements and games will usually have some correlation in the pacing of settlement building and upgrading. However, the models disagree, with `stealable_vp_75` appearing in XGBoost at 0.054 (roughly a quarter of the unstealable value) and not appearing at all in the other two models. The difference is significant, especially in the first three quarters of the game, and it seems to signal that those volatile conquests should maybe come more from a late-game push to bridge the gap or as a cost opportunity, and never from spending the game chasing an achievement you might never reach while turning your game into an example of sunk cost fallacy.
+
+2. For permutation importance, models still prefer tall over wide, and they seem to prefer it even more at three quarters of the game.
+
+3. Trajectory and momentum features emerge with interesting results, suggesting that game momentum is important to close or maintain the gap during the course of the game. As a game with high variance and changing patterns, knowing how to adapt to them and taking advantage when they are beneficial to you (for example, having a city on 4 that unexplainably paid out 3 times in 2 rounds) is key to a winning game. 
+
+4. Longest road keeps signalling that it is more important than largest army, with all models agreeing on it. At this point, this is a clear pattern: road-based strategy is persistently more predictive of winning than knight-based strategy at every mid-game horizon the models have examined.
+
+5. Wool start sneakily appears in two permutation charts, an interesting aspect as wool is usually not regarded by players as a major resource. This might have more to do with the fact that strong wool access allows for a more flexible game (dev cards and settlements) than necessarily it being the most important resource.
+
+---
+
+<img width="1779" height="611" alt="Image" src="https://github.com/user-attachments/assets/818f8bf4-0765-4922-b5e3-b1328eac53fc" />
 
 ---
 
@@ -592,19 +650,98 @@ All four families cluster between 47.45% and 48.49% in CV — a 1 pp spread, all
 
 ### Purpose and Framing
 
-At game end, you already know who won. There is no real-world prediction value in building a model to identify the winner of a finished game whose complete information you already possess. **The purpose of this model is not prediction. It is attribution.** The question is: given all information about how a game was played from start to finish, which features most strongly characterise and drive a win?
+At the end of the game, the winner is already known. There is no real-world prediction value in building a model that identifies the winner of a finished game whose complete information you already possess. Thus, **the main purpose of this notebook is not to predict anything but to understand the latent factors and patterns that winning games in Catan have.**
 
-This is the culmination of the project's analytical goals. As a direct consequence, **this model is deliberately prone to leakage and overfitting** in ways the earlier models avoid. The value comes from importance rankings and SHAP decomposition, not the accuracy number.
+Still, before the deep dive into the SHAP analysis to figure out which variables matter most in a winning game, the original algorithm families previously run in the 50_model and 75_model were also experimented in this dataset just to understand how much more information could be added to the model with so much more data.
 
-### Feature Selection and Leakage Decisions
+### Feature Selection
 
-Three variables identified as direct definitional leaks and excluded:
+All 147 starting features were originally considered, as well as the same feature engineering class from the 75_model. From the original 147, everything that allowed models to track Victory Points at the end of the game was dropped, directly or indirectly, before the predictive model. This included features such as direct VP counts, final cities, settlements, and achievement tallies that allowed the model to reconstruct VP count, as well as any derived or engineered feature that used one of the original direct VP leakage sources. Although preventing end game leakage in an end game set is paradoxical, the goal here was to run the previous features used in the 75_model along with the game information features that the model had no access to in midpoint terms, to understand just how much information these are able to add to a predictive model (and how big the loss was in not having their snapshot counterparts). These end game statistics with no direct VP leakage include variables such as `rolling_income`, `rolling_loss`, `trade_income`, `trade_loss`, `dev_card_income`, `dev_card_loss`, `robbing_income`, `robbing_loss`, `total_resource_income`, `total_resource_loss`, `total_resource_score`, `income_per_turn`, `income_rank_in_game` (see `catan_100model.ipynb` for more information).
 
-- **`events_cities_built`** — cities cannot be destroyed in standard Catan, so total cities built equals `vp_cities` exactly. Removed.
-- **`events_settlements_built`** — combined with other variables can reconstruct `vp_settlements`. Removed.
-- **`resources_per_city`** — defined as `rolling_income / (vp_cities + 1)`. With `rolling_income` also in the dataset, `vp_cities` can be back-calculated exactly. Removed.
 
-Variables like `vp_at_75pct` and the full snapshot cluster are heavily correlated with winning but are not definitional leaks — a player leading at 75% still loses a meaningful fraction of games. These are retained.
+### Models & Tuning — 100% Model
+
+Same pipeline, four classifiers, and tuning approach as the 50% and 75% models, with the added end game statistics variables.
+
+
+### Results — 100% Model
+
+| Model | Best CV Game-Level Accuracy |
+|---|---|
+| Extra Trees | 72.53% |
+| Random Forest | 75.29% |
+| Logistic Regression | 85.43% |
+| **XGBoost** | **88.83%** |
+
+| Ensemble | Test Accuracy |
+|---|---|
+| Hard Voting | 85.25% |
+| Soft Voting (equal weights) | 84.58% |
+| Weighted Soft Voting (RF=2, ET=2, XGB=5, LR=4) | 87.21% |
+| **OOF Stacking (meta Logistic Regression)** | **88.07%**  |
+
+Best result: **88.96%** (XGBoost - Test), a massive improvement in performance over previous models, displaying the importance of the game statistics not incorporated in the snapshot datasets and how much they were the major limitation of this project. While snapshot models with mid-game statistics are unlikely to get near this model's game level accuracy, the importance of these variables in mid-game predictions was underestimated. Also, this dataset successfully prevents any direct count or VP leakage into the algorithms (for comparison, just leaving Longest Road's final holder alone raises some of the models' accuracy to 96%, a clear sign of overfitting and leakage). 
+
+
+
+This algorithm has absolutely no practical value, as there is no real life situation where it is necessary to predict a Catan game with 50 and 75% status as well as access to end game secondary statistics but no direct read into the final VP tally, but it was meant to display how much untapped potential there could be in the 50 and 75 models and how a revamp of those algorithms could be much more accurate with access to a lot more midterm secondary statistics.
+
+---
+
+<img width="984" height="540" alt="Image" src="https://github.com/user-attachments/assets/6608e587-97af-4b08-9cee-900d366fa845" />
+
+---
+
+However, my favourite discovery was the lack of a similar wall in the general game-level accuracy the same way there existed one in the midpoint ones. This model, which was not optimized and just copied the pipelines from the previous models, could probably be improved, and also goes to show just how much the previous models had nowhere to improve:
+
+<img width="1747" height="989" alt="Image" src="https://github.com/user-attachments/assets/dd8b440f-1c6e-49f6-9c56-000e89380949" />
+
+---
+
+**Row-level diagnostics:**
+
+Among the 892 games XGBoost called incorrectly:
+
+| True winner ranked | Games | Share |
+|---|---|---|
+| 2nd by probability | 776  | 87.00% |
+| 3rd | 102  | 11.43% |
+| 4th | 14  | 1.57% |
+
+Looking at the cumulative correctiveness:
+
+
+
+
+
+<img width="1089" height="590" alt="Image" src="https://github.com/user-attachments/assets/c9dfd5dd-2fd2-45a6-823a-d5ece442ee86" />
+
+---
+
+
+### Confusion Matrix — 100% Model
+
+The confusion matrix for the final algorithm looks a lot "healthier" than previous ones, with a much more accurate, precise, and above all confident model:
+
+
+<img width="1589" height="494" alt="Image" src="https://github.com/user-attachments/assets/d94a581b-aca9-4dfc-94d2-a19acebc2d9e" />
+
+---
+
+The increase in recall and predictions with a predicted P between 0–0.2 and 0.8–1.0 displays this increase in accuracy:
+
+
+
+
+
+<img width="1089" height="540" alt="Image" src="https://github.com/user-attachments/assets/ae6a8edc-1b2f-432d-8d32-22acbd7d0cdc" />
+
+---
+
+
+<img width="984" height="540" alt="Image" src="https://github.com/user-attachments/assets/cd78dd6d-e4d9-40dd-b28f-a920894fe2b8" />
+
+---
 
 ### Multicollinearity Analysis and Feature Reduction
 
@@ -673,75 +810,6 @@ After running SHAP on the reduced feature set, a dilution factor diagnostic was 
 
 Every group is within the acceptable zone. The SHAP values from the reduced feature set are trustworthy. `dev_card_strategy` at 2.0x is the only group showing meaningful credit splitting — the true importance of the dev card strategy concept is closer to the 1.44 sum than to the 0.72 top individual, but even at 2.0x this does not warrant further drops since these three features capture genuinely different strategic decisions.
 
-### Baselines — 100% Model
-
-*[Placeholder — baselines to be documented. The VP-leader baseline at game end is structurally different from the 50%/75% versions. The ablation study provides the more informative reference points — see results below.]*
-
-### Models & Tuning — 100% Model
-
-Same four classifiers and tuning approach as the 50% and 75% models. A `FeatureEngineer` pipeline derives 19 temporal trajectory metrics from the snapshot data. Correlation structure checked for pairs above 0.85 — 17 features dropped via the multicollinearity analysis above. SHAP TreeExplainer applied to the tuned XGBoost model for global feature attribution, beeswarm plots, pairwise interaction analysis, feature family comparison, and ablation study.
-
-### Results — 100% Model
-
-| Model | Best CV Game-Level Accuracy |
-|---|---|
-| Extra Trees (initial CV) | 78.86% |
-| Random Forest (initial CV) | 79.25% |
-| Extra Trees (tuned) | 82.70% |
-| Random Forest (tuned) | 85.91% |
-| Logistic Regression | 96.38% |
-| **XGBoost** | **97.08%** |
-
-Post-calibration game-level accuracy:
-
-| Model | Calibrated Game-Level Accuracy |
-|---|---|
-| Extra Trees | 82.70% |
-| Random Forest | 85.60% |
-| Logistic Regression | 96.33% |
-| XGBoost | 96.99% |
-
-| Ensemble | Test Accuracy |
-|---|---|
-| Hard Voting | 95.42% |
-| Soft Voting (equal weights) | 95.51% |
-| Weighted Soft Voting (RF=2, ET=2, XGB=5, LR=4) | 96.46% |
-| **OOF Stacking (meta Logistic Regression)** | **96.99%** ← best |
-
-Best overall: **96.99%** (OOF stacking) / **96.46%** (Weighted Soft Voting).
-
-**Row-level diagnostics:**
-
-*[Placeholder — row-level accuracy, precision, recall, F1 to be confirmed.]*
-
-Among the 286 games the Weighted Soft Voting ensemble (96.46%) called incorrectly out of 8,083 test games:
-
-| True winner ranked | Games | Share |
-|---|---|---|
-| 2nd by probability | 266 | 93.01% |
-| 3rd | 17 | 5.94% |
-| 4th | 3 | 1.05% |
-
-At the XGBoost individual level: 240 incorrect games, 229 (95.42%) with the true winner ranked 2nd. 93–95% of all misses have the true winner ranked second.
-
-*[Placeholder — partial credit scoring and cumulative top-2/3 coverage to be added.]*
-
-### Ablation Study — Feature Family Comparison
-
-Independent XGBoost models trained on each feature family alone:
-
-| Feature Set | Game-Level Accuracy |
-|---|---|
-| Starting position only | **28.1%** |
-| Snapshots only | **47.7%** |
-| Behaviour only | **81.9%** |
-| Full model (all combined) | **96.4%** |
-
-**Starting position barely matters.** 28.1% is only marginally above random (25% in a 4-player game). This contradicts what many Catan players believe — where you place your initial settlements gives you almost no edge. The snapshot-only model at 47.7% is consistent with the 75% model ceiling, confirming that board state at checkpoints is mildly predictive but not the real signal. The behaviour-only model at 81.9% is the most telling number: what you *do* in the game is far more important than where you started or even what your board looks like at any given snapshot.
-
-### Confusion Matrix — 100% Model
-
-*[Placeholder — confusion matrix visualisation. With the full end-game feature set, the probability compression seen in the 50% and 75% models should be substantially reduced. Comparing all three matrices side by side is one of the most illustrative visuals in the project.]*
 
 ### SHAP Analysis — 100% Model
 
@@ -801,37 +869,24 @@ Top SHAP pairwise interactions:
 
 `resources_used` is involved in five of the eight strongest pairwise interactions — it is not just the most important individual feature but the central hub of the model's decision logic.
 
+### Ablation Study — Feature Family Comparison
+
+Independent XGBoost models trained on each feature family alone:
+
+| Feature Set | Game-Level Accuracy |
+|---|---|
+| Starting position only | **28.1%** |
+| Snapshots only | **47.7%** |
+| Behaviour only | **81.9%** |
+| Full model (all combined) | **96.4%** |
+
+**Starting position barely matters.** 28.1% is only marginally above random (25% in a 4-player game). This contradicts what many Catan players believe — where you place your initial settlements gives you almost no edge. The snapshot-only model at 47.7% is consistent with the 75% model ceiling, confirming that board state at checkpoints is mildly predictive but not the real signal. The behaviour-only model at 81.9% is the most telling number: what you *do* in the game is far more important than where you started or even what your board looks like at any given snapshot.
+
 *[Placeholder — beeswarm plot visualisation from notebook.]*
 
 ### The Core Finding — What Actually Drives Winning
 
-The SHAP analysis, permutation importance, ablation study, and dilution diagnostic together paint a consistent picture.
 
-**The three tiers of what matters:**
-
-**Tier 1 — Resource conversion (massive gap to everything else):** `resources_used` at mean |SHAP| 5.23 has more than 2x the importance of the next feature. High values strongly positive, low values strongly negative. Important caveat: `resources_used` is partially tautological — winners build more things, building things costs resources, therefore winners use more resources. It is real signal, but it is also partly a *consequence* of winning rather than purely a cause. The interaction table reinforces its centrality: `resources_used` appears in 5 of the 8 strongest interactions and modifies how the model interprets almost every other feature.
-
-**Tier 2 — Milestone achievements and their costs:** The most strategically interesting finding is the direction contrast between achieving a milestone and pursuing it. `achieved_longest_road` (2.02) and `achieved_largest_army` (1.44) are strongly positive — getting these is valuable. But `events_roads_built` (1.47) is **negative** and `events_knights_played` (0.72) is **negative leaning**. The model is learning that the relationship between investment and achievement matters. Building 12 roads and getting Longest Road is fine. Building 12 roads and not getting it is damaging. The interactions confirm this tension: `events_roads_built ↔ achieved_longest_road` (0.229) and `events_knights_played ↔ achieved_largest_army` (0.206) are among the strongest pairwise interactions.
-
-**Tier 3 — Development card strategy:** Volume bad, efficiency good. `dev_cards_bought` (0.66) and `events_knights_played` (0.72) are negative leaning. `dev_card_efficiency` (0.65) and `events_road_building_played` (0.51) are positive. The specific dev cards that help most are road building (efficient expansion) and VP cards (`dev_vps_at_75pct` at 0.44).
-
-**The rolling income mystery:** `rolling_income` ranks 12th in SHAP (0.23) and 15th in permutation importance (0.0004). Given that the dilution diagnostic confirms the `resource_flow` group has only 1.1x dilution, this low ranking is a real finding, not an artifact of multicollinearity. The model is telling us: it is not about how much income you generate — it is about **what you do with it**. A player with moderate income who builds efficiently beats a player with high income who wastes resources on roads that fail to secure Longest Road or dev cards that don't get used.
-
-**What wins Catan games — in order:**
-
-1. **Convert resources efficiently into buildings and cards** — the single most powerful predictor, though partially tautological
-2. **Secure milestone bonuses** — Longest Road and Largest Army are 2 VP each and have enormous model impact
-3. **Do not overinvest chasing milestones** — building excess roads or buying excess dev cards actively hurts win probability if the milestone is not achieved
-4. **When buying dev cards, use them efficiently** — quality over quantity
-5. **Starting position is nearly irrelevant** — 28.1% accuracy starting-position-only vs. 25% random. What you do after setup matters far more than where you place
-
-**One sentence:** Catan rewards efficient resource conversion and strategic milestone capture, not raw income or aggressive overcommitment to any single path.
-
-### Honest Caveats
-
-- **`resources_used` dominance is partly circular** — it is real signal, but winners naturally spend more resources because they are building more. Interpret with care; it does not mean "spend resources and you will win."
-- **`rolling_income` suppression** — `rolling_income` correlates at r = 0.79 with `resources_used`. Despite the dilution diagnostic showing clean signal, dice income may be slightly more important than the permutation numbers suggest.
-- **These are observational patterns, not causal experiments** — the model finds what correlates with winning across the dataset. Player skill confounds could be present: better players might both use resources efficiently and win more, making efficiency appear causal when it may be a proxy for skill.
 
 ---
 
@@ -867,7 +922,7 @@ The SHAP analysis, permutation importance, ablation study, and dilution diagnost
 | `ipywidgets` | Utility | Interactive notebook widgets |
 | `matplotlib` | Visualisation | Core plotting |
 | `seaborn` | Visualisation | Statistical visualisation (including correlation heatmaps) |
-| Claude, GPT-4, Gemini | AI Tools | Baseline ceiling estimation; AI-assisted feature engineering experiments; multicollinearity reduction approach suggestion |
+| Claude, Gemini | AI Tools | Baseline ceiling estimation; AI-assisted feature engineering experiments; multicollinearity reduction approach suggestion |
 
 ---
 
@@ -877,4 +932,4 @@ Catan-data/dataset (2025). *43,947 anonymized 4-player Catan games.* [https://gi
 
 ---
 
-*An end-to-end data science project — from raw event logs to competitive win prediction and attribution in standard Catan.*
+*An end-to-end data science project from raw event logs to competitive win prediction and attribution in standard Catan.*
