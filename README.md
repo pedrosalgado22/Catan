@@ -17,7 +17,7 @@ An end-to-end data science project extracting, engineering, cleaning and modelli
 The project is structured around three interconnected goals:
 
 1. **General data exploration** — understand the basic statistical patterns around winning
-2. **Win driver analysis** — build algorithms to identify and quantify which game features are the main structural drivers of a win
+2. **Win driver analysis** — Identify and quantify which game features are the main structural drivers of a win
 3. **Predictive modelling** — construct models that attempt to minimize the variance remaining at 50% and 75% of the game and sucessfully predict the winner
 
 ---
@@ -743,150 +743,244 @@ The increase in recall and predictions with a predicted P between 0–0.2 and 0.
 
 ---
 
-### Multicollinearity Analysis and Feature Reduction
+### Multicollinearity Analysis
 
-Before running SHAP, a dedicated multicollinearity analysis was performed to address a known problem: when two features are nearly identical, SHAP distributes credit between them in ways that are mathematically valid but semantically meaningless, making each appear less important than it truly is. Permutation importance has the same problem — shuffle one feature, its correlated partner compensates, making the shuffled feature appear unimportant. This creates false rankings where isolated features look artificially dominant relative to concepts measured by multiple correlated variables.
-
-**Phase 1 — Identifying correlated pairs (|r| > 0.70):**
-
-The correlation analysis surfaced numerous highly correlated pairs, many at r > 0.95:
-
-| Feature 1 | Feature 2 | Correlation |
-|---|---|---|
-| `successful_trades` | `events_player_trades` | 1.000 |
-| `player_brick_drawn` | `player_brick_total_from_bank` | 0.994 |
-| `player_grain_drawn` | `player_grain_total_from_bank` | 0.993 |
-| `rolling_loss` | `events_times_discarded` | 0.990 |
-| `player_wool_drawn` | `player_wool_total_from_bank` | 0.985 |
-| `player_ore_drawn` | `player_ore_total_from_bank` | 0.975 |
-| `player_lumber_drawn` | `player_lumber_total_from_bank` | 0.966 |
-| `resources_used` | `total_resource_score` | 0.964 |
-| `rolling_income` | `total_resource_income` | 0.947 |
-| `dev_cards_bought` | `dev_cards_used` | 0.913 |
-| `dev_cards_used` | `events_knights_played` | 0.912 |
-| `dev_card_income` | `events_monopoly_played` | 0.893 |
-| `trade_loss` | `events_bank_trades` | 0.889 |
-| `total_resource_income` | `total_resource_loss` | 0.884 |
-| `first_to_city` | `first_to_city_at_50` | 0.864 |
-| `achieved_largest_army` | `first_to_largest_army` | 0.838 |
-| `resources_used` | `rolling_income` | 0.790 |
-
-**Phase 2 — Dropping near-duplicate features (r > ~0.90):**
-
-Guiding principles: prefer causes over effects; prefer fundamental measurements over derived composites; prefer actionable features over summary statistics.
-
-| Dropped | Kept | Reasoning |
-|---|---|---|
-| `events_player_trades` | `successful_trades` | Perfect duplicate (r = 1.0) |
-| `player_X_total_from_bank` (all 5) | `player_X_drawn` (all 5) | Near-duplicate per resource |
-| `events_times_discarded` | `rolling_loss` | Same concept (r = 0.99) |
-| `total_resource_score` | `resources_used` | Derived metric |
-| `total_resource_income` | `rolling_income` | Composite; `rolling_income` more fundamental and causal |
-| `dev_cards_used` | `dev_cards_bought` | Consequence of buying; purchase is the player decision |
-| `events_monopoly_played` | `dev_card_income` | Broader concept retained |
-| `trade_loss` | `trade_income` / `events_bank_trades` | Redundant with multiple trade features |
-| `first_to_city_at_50` | `first_to_city` | Same concept, different measurement point |
-| `first_to_largest_army` | `achieved_largest_army` | Outcome matters more than timing |
-| `starting_pip_score_1`, `starting_pip_score_2` | `starting_pip_score` | Partial measures of the same thing |
-| `income_per_turn` | `rolling_income` | Derived rate, already captured |
-
-17 features dropped in total.
-
-**Phase 3 — Remaining correlations (|r| 0.70–0.86) kept:**
-
-The remaining correlated pairs were retained because they represent **conceptually distinct features** that correlate due to Catan's natural game mechanics, not because they measure the same thing. For example: `rolling_income` and `total_resource_loss` (r = 0.83) represent opposite sides of the economy and both carry unique strategic information. `dev_cards_bought` and `events_knights_played` (r = 0.83) represent a player decision vs. its consequence. The negative correlations between settlements and cities at each snapshot (`settlements_at_50pct` / `cities_at_50pct` at −0.74) represent a genuine strategic trade-off between building wide and building tall. Clustering or dropping these would destroy information.
-
-**Phase 4 — Dilution factor diagnostic:**
-
-After running SHAP on the reduced feature set, a dilution factor diagnostic was run on conceptually grouped features to verify the remaining correlations were not significantly distorting importance. For each group, the dilution factor = sum of mean |SHAP| across all features in the group / top individual mean |SHAP|. Values near 1.0 indicate clean signal; values above 3.0x would indicate significant splitting.
-
-| Group | Features | Dilution Factor | Verdict |
-|---|---|---|---|
-| `resource_flow` (`rolling_income`, `resources_used`, `total_resource_loss`) | 3 | **1.1x** | ✅ Essentially no splitting |
-| `trade_activity` (`trade_income`, `events_bank_trades`) | 2 | **1.2x** | ✅ Negligible |
-| `starting_position` (`starting_pip_score`, `has_brick_start`, `has_road_resources`) | 3 | **1.3x** | ✅ Clean |
-| `game_progress` (`settlements_at_50pct`, `cities_at_50pct`, `settlements_at_75pct`, `cities_at_75pct`) | 4 | **1.8x** | ✅ Mild, acceptable |
-| `dev_card_strategy` (`dev_cards_bought`, `events_knights_played`, `robbing_income`) | 3 | **2.0x** | ⚠️ Borderline but tolerable |
-
-Every group is within the acceptable zone. The SHAP values from the reduced feature set are trustworthy. `dev_card_strategy` at 2.0x is the only group showing meaningful credit splitting — the true importance of the dev card strategy concept is closer to the 1.44 sum than to the 0.72 top individual, but even at 2.0x this does not warrant further drops since these three features capture genuinely different strategic decisions.
+Before running a full SHAP analysis, a dedicated multicollinearity analysis was performed to address a known problem: when two features are nearly identical, SHAP distributes credit between them in ways that are mathematically valid but semantically meaningless, making each appear less important than it truly is. This also happens in Permutation, where importance has the same problem (when you shuffle one feature, its correlated partner compensates, making the shuffled feature appear unimportant). 
 
 
-### SHAP Analysis — 100% Model
+**Identifying and dropping correlated features (|r| > 0.70):**
 
-SHAP TreeExplainer applied to the tuned XGBoost model on the reduced (post-multicollinearity) feature set. Global importance ranked by mean absolute SHAP value:
+The correlation analysis surfaced numerous highly correlated pairs, many above r > 0.95. Some were essentially duplicates (`successful_trades` and `events_player_trades` at r = 1.00), others measured the same concept differently (every `player_X_drawn` and its `player_X_total_from_bank` counterpart sat above r = 0.96), and others were naturally linked through game mechanics (`rolling_income` and `total_resource_income` at r = 0.95). 23 features with r > ~0.70 were dropped.
 
-| Rank | Feature | Mean \|SHAP\| | Direction |
-|---|---|---|---|
-| 1 | `resources_used` | 5.23 | ↑ Positive |
-| 2 | `achieved_longest_road` | 2.02 | ↑ Positive |
-| 3 | `events_roads_built` | 1.47 | ↓ **Negative** |
-| 4 | `achieved_largest_army` | 1.44 | ↑ Positive |
-| 5 | `events_knights_played` | 0.72 | ↓ Negative leaning |
-| 6 | `dev_cards_bought` | 0.66 | ↓ Negative leaning |
-| 7 | `dev_card_efficiency` | 0.65 | ↑ Positive |
-| 8 | `events_road_building_played` | 0.51 | ↑ Positive |
-| 9 | `dev_card_income` | 0.47 | ↑ Positive |
-| 10 | `dev_vps_at_75pct` | 0.44 | ↑ Positive |
-| 11 | `dev_cards_used` | 0.33 | — |
-| 12 | `rolling_income` | 0.23 | — |
+**Remaining correlations kept:**
 
-The direction column is critical and tells the strategic story — see the core finding section below.
+The remaining correlated pairs were kept because they represent conceptually distinct features that correlate due to Catan's natural game mechanics, not because they measure the same thing. For example, `rolling_income` and `total_resource_loss` (r = 0.83) represent opposite sides of the economy, and the negative correlation between settlements and cities at each snapshot (r = −0.74) represents the genuine strategic tradeoff between building wide and building tall.
 
-Permutation importance (game-level accuracy drop when feature is shuffled):
+**Dilution factor diagnostic:**
 
-| Rank | Feature | Accuracy Drop | Std Dev |
-|---|---|---|---|
-| 1 | `resources_used` | 0.5825 | 0.0059 |
-| 2 | `achieved_longest_road` | 0.2615 | 0.0065 |
-| 3 | `events_roads_built` | 0.1331 | 0.0031 |
-| 4 | `achieved_largest_army` | 0.1324 | 0.0011 |
-| 5 | `events_knights_played` | 0.0440 | 0.0012 |
-| 6 | `dev_cards_bought` | 0.0400 | 0.0011 |
-| 7 | `dev_vps_at_75pct` | 0.0189 | 0.0004 |
-| 8 | `events_road_building_played` | 0.0154 | 0.0008 |
-| 9 | `dev_card_efficiency` | 0.0146 | 0.0017 |
-| 10 | `dev_cards_used` | 0.0108 | 0.0008 |
-| 11 | `total_resource_score` | 0.0077 | 0.0013 |
-| 12 | `dev_card_income` | 0.0064 | 0.0009 |
-| 13 | `total_resource_income` | 0.0022 | 0.0004 |
-| 14 | `events_first_city_turn` | 0.0008 | 0.0008 |
-| 15 | `rolling_income` | 0.0004 | 0.0002 |
+A dilution factor diagnostic was run to verify the remaining correlations were not distorting importance. The dilution factor measures how much SHAP credit is being split across a group of related features. Values near 1.0 indicate clean signal, values above 3.0 would indicate significant splitting. Every group came back at a maximum of 1.8x, indicating a cleaner, more multicollinearity-free dataset for analysis.
 
-`resources_used` alone accounts for a **58.25 pp drop** in game-level accuracy when shuffled — dominant by a margin that dwarfs everything else.
 
-Top SHAP pairwise interactions:
+## SHAP Takeaways — 100% Model
 
-| Feature 1 | Feature 2 | Mean \|Interaction\| |
-|---|---|---|
-| `dev_cards_bought` | `resources_used` | 0.329 |
-| `resources_used` | `events_roads_built` | 0.300 |
-| `resources_used` | `total_resource_score` | 0.243 |
-| `dev_card_efficiency` | `resources_used` | 0.254 |
-| `events_roads_built` | `achieved_longest_road` | 0.229 |
-| `events_knights_played` | `achieved_largest_army` | 0.206 |
-| `resources_used` | `achieved_longest_road` | 0.214 |
-| `achieved_largest_army` | `achieved_longest_road` | 0.102 |
+**SHAP TreeExplainer applied to the tuned XGBoost model on the reduced feature set. Global importance ranked by mean absolute SHAP value:**
 
-`resources_used` is involved in five of the eight strongest pairwise interactions — it is not just the most important individual feature but the central hub of the model's decision logic.
+<img width="989" height="790" alt="Image" src="https://github.com/user-attachments/assets/95ff05b8-a9df-43fa-85d4-bb3fb62f41fc" />
 
-### Ablation Study — Feature Family Comparison
 
-Independent XGBoost models trained on each feature family alone:
 
-| Feature Set | Game-Level Accuracy |
-|---|---|
-| Starting position only | **28.1%** |
-| Snapshots only | **47.7%** |
-| Behaviour only | **81.9%** |
-| Full model (all combined) | **96.4%** |
+
+
+1. Cities, as always, absolutely dominate every analysis they are a part of. It is not even close. They are valued to the point that the model believes how soon you build your first city matters more than things like your income rank or how many roads you build and knights you play COMBINED.
+
+2. For the first time, army exceeds road importance at any level, although it is a close call (3.21 vs 3.05).
+
+3. Settlements keep being penalized by the model, being the lowest out of the five VP sources.
+
+4. Resources used and your income rank in game are also, unsurprisingly, extremely important.
+
+5. Ore is the only resource to make an appearance in the global mean importance, and ports have a decent to moderate importance.
+
+
+
+---
+
+
+
+ ## Permutation importance (game-level accuracy drop when feature is shuffled) reveals some similar stories:
+
+
+<img width="990" height="790" alt="Image" src="https://github.com/user-attachments/assets/b73e306f-3090-4682-b225-c05280b3e4b0" />
+
+
+
+1. Cities, once again, keep leading every single aspect by a significant margin. Shuffling `vp_cities` drops game-level accuracy by more than 30 percentage points, with a world of difference to the following variables. In fact, how early a city is built keeps some relevance in the permutation spectrum, which is incredible since every other behavioural variable essentially disappears in permutation importance once the VP components are present (`resources_used`, `events_roads_built`, `events_knights_played` all drop to near zero).
+
+2. Longest Road surpasses Largest Army once again, as it has been common throughout the project, by a significant difference this time.
+
+3. Development cards VP experience a slight decline from the importance placed on it above by global mean importance, which is likely to be explained further by the beeswarm.
+
+---
+
+## Beeswarm:
+
+
+<img width="789" height="1139" alt="Image" src="https://github.com/user-attachments/assets/e541cefa-1e4b-4e50-8a70-0b761ec08220" />
+
+
+
+1. Cities have a clean and monotonic relation. More cities push the prediction towards winning, fewer cities push you towards losing, a clear and unambiguous read that is consistent with the overwhelming dominance of cities in the analysis. For further context, first city turn displays a similar pattern on a smaller scale. The sooner you start your urbanization the better, with no in betweens.
+
+2. `vp_dev_cards` has the widest spread of any feature, with high values extending past +10 SHAP, further right than anything else in the chart. This means VP dev cards are a high variance, high impact component. The mean SHAP is elevated because those decisive wins are very large in magnitude even if they are not the most common path. In permutation importance the signal is lower because the feature is rarely the deciding factor across games. The best possible read to make from these is, if used right, they are incredible tools to win, but that is rarely the case.
+
+3. Road beats army, once again.
+
+4. Settlements, despite up until now being imposed a little bit of negative value by the models, have a pretty interesting beeswarm here: a clear difficulty of the model to distinguish between a successful expansion with a lot of settlements or a straight-up difficulty to urbanise, heavily penalizable in game. This makes this beeswarm the most complex and heavily reliant on context, with the graph showing a near perfect conditional relation.
+
+---
+
+ ## Secondary graphs with interesting findings:
+
+
+
+
+<img width="989" height="540" alt="Image" src="https://github.com/user-attachments/assets/78477d91-a72f-405a-82a3-6b28700e62c2" />
+
+
+
+
+
+1. The "behaviour" family, with no VP components, ranks higher for losers than winners, with losers showing a higher behavioural SHAP magnitude than winners. This is essentially all the sunken cost absorbed by losers and how much higher it tends to be compared to winners. All the roads built without capturing the 2 VP flag, all the development cards bought without achieving the largest army or getting lucky enough to score a victory point. This visualization is one of the most powerful in displaying the issues with overinvestment in Catan.
+
+---
+
+<img width="889" height="790" alt="Image" src="https://github.com/user-attachments/assets/7e4788c9-640c-4423-9982-f4c4c133b4ae" />
+
+
+1. This visualization is not the easiest to read, but the numbers underneath show some interesting findings, as both `events_first_city_turn` and `resources_used` appear in 4 of the 20 highest interactions.
+
+    a. For `resources_used`, despite its interactions being obvious with other pairs, it displays the cost of achieving something and how this variable interacts with VP scores. Getting Longest Road with 6 roads is different than getting it with 12. This interaction with all Victory Points marks is a sort of efficiency metric for the model, registering how every player's achievements interact with how many resources were used in their pursuit.
+
+    b. As for `events_first_city_turn`, the fact that it interacts so heavily with all components is fascinating. At every point, the model flags just how important it is to urbanize as early as possible. Building cities earlier allows for quicker compounding income which will later fund other areas of the game. Some of these discoveries will be discussed later, but learning just how much value algorithms place in urbanizing as early as possible has been one of the major findings so far.
+
+
+---
+
+
+## What Actually Drives Winning?
+
+
+
+
+ ### Which resource is the most valuable?
+
+A common debate amongst Catan players is which resource is the most valuable, with generally very little consensus being achieved. As such, I ran an importance analysis similar to the one above but controlled to resource based variables only:
+
+
+
+<img width="989" height="590" alt="Image" src="https://github.com/user-attachments/assets/bdb7c224-b898-4981-9717-739a98417637" />
+
+---
+
+
+<img width="782" height="740" alt="Image" src="https://github.com/user-attachments/assets/6fa50470-dc48-40c5-94a1-637f08b5a8b0" />
+
+
+
+1. Ore is far and away the most valued resource by the model, which makes sense, as it attributed similar results to the resource most needed for cities, with all ore variants of the resource features leading their respective area in importance. Still, the difference is astonishing, with the beeswarm once again showing a clean, monotonic relation. Specifically, the giant blue tail means that despite having a lot of ore being a positive advantage, not drawing ore at all is the single most detrimental factor to a player's performance when it comes to resources.
+
+2. One thing that caught my eye immediately with suspicion was just how much the SHAP models valued brick and wool, right below ore (although at different scales). This was very suspicious to me, as it did not correlate to my experience. And as soon as I saw the beeswarm, everything made sense. The model does give them a lot of importance, a lot of negative importance. The beeswarm practically shows a negative correlation to brick drawn and a more ambiguous, still negative importance to wool. This is the model's polite version of saying that a player whose hand is commonly filled by these two resources should wait for the next game. (However, the models do like a brick start, probably due to the early doors it unlocks as well as trade requests. A practically inverse beeswarm for the start when compared to its drawing in the full game.)
+
+3. Grain and lumber have more ambiguous beeswarms, sitting between the ore fascination and the brick disgust felt by the algorithms when it comes to resources. However, grain's left tail is worryingly long and blue, displaying that a lot of grain might actually be detrimental to a game, which makes sense since everything in the game requires one grain, except for cities which require two (and 3 ore, hence the ore fascination). Basically, you need grain in moderation, since almost every path requires some of it but you cannot do anything with 6 wheats in your hand that does not require an exorbitant amount of other resources.
+
+4. Lumber, with a similarly ambiguous beeswarm, is not as negative as wheat when it comes to exaggerated holding, probably due to the fact that it is "easier" to get rid of a full hand of lumber than wheat (the option to default to roads, which require 50% lumber, is always there, while meanwhile the only thing requiring more than 33% grain is a city, which will require 60% of the game's most valuable resource). Also, starting without lumber is, according to the graph, a pretty bad sign.
+
+
+
+**For starts only:**
+
+
+
+
+<img width="764" height="340" alt="Image" src="https://github.com/user-attachments/assets/816fad0f-602a-4916-9ca2-1b523c28edf2" />
+
+---
+
+<img width="989" height="590" alt="Image" src="https://github.com/user-attachments/assets/ac4813c9-8324-42b6-b5a3-fc41374adcad" />
+
+---
+
+### Permutation results:
+
+
+
+<img width="989" height="590" alt="Image" src="https://github.com/user-attachments/assets/3a8b0155-e4b7-4269-91f6-7ea89e15f692" />
+
+
+
+1. In permutation importance the model does give a little higher value to wool and adjusts its ambiguous earlier opinion of lumber to a near importance of ore. This means that, despite the model not ranking lumber's magnitude as highly as ore, it is usually a very clear sign in the majority of games, both in lumber drawn and lumber traded for. Lumber is not the central attacking midfielder capable of winning a game on its own but serves a very important role as the number 6 in controlling the game. The model does not value it very highly when predicting a game, but it suffers a lot when predicting it without it. Lumber acts as a sort of floor that you need, specifically in the beginning, to not be stuck with only 2 settlements, but it struggles to retain as much importance throughout, with that initial key role still giving it a higher importance than other resources.
+
+2. Brick does not recover at all from the negative opinion held by the model earlier. This happens with brick having only three hexagons when compared to lumber, grain, and wool's four. It is a key part in why ore is so valuable. Even then, it is still valued as a below average resource.
+
+3. My biggest surprise in the restricted resource analysis was the lack of importance given to grain. Perhaps it is a self-imposed blind due to my own experience, but I always perceived grain as a key resource. I cannot think of a single reason to explain why wool of all resources would appear as more important across all metrics than grain, but according to the results, they might be. Some possibilities:
+
+   - The 4 tiles versus ore's 3 (but that does not seem to affect lumber as much).
+   - The fact that wheat is one of only 2 resources that have nothing where they are required at 50% or more (although wool has an even lower threshold, at 33%).
+   - Grain's importance is dissipated as a consequence of low feature variance and marginal utility saturation, where it acts as a baseline state that everyone owns, everyone can trade for, and everyone prepares for, while wool is more of a specialized resource for strategies like development cards (regardless, they are still available in the same quantities).
+   - The connection wheat has to the most valuable, most required resource in the game (ore) lowers its value, as to get rid of big quantities of wheat you need a lot of the scarcest material (the possibility that makes the most sense, as I guess wheat without an ore source is useless. It is still a bit of a shocking result though).
+
+   Regardless, this barely makes sense to me, as they are available in similar hex counts and have the same development card requirement. In vanilla games, wool and wheat are available in similar quantities, and grain is needed for everything wool is but with the added cities requirement as well.
+
+---
+
+
+**For starts only:**
+
+
+
+<img width="990" height="590" alt="Image" src="https://github.com/user-attachments/assets/b33b864b-ab19-487f-adf9-2d45ef6103da" />
+
+
+
+---
+
+## Longest Road vs Longest Army?
+
+Another long lasting debate amongst Catan players, which throughout this project saw an advantage given to Road all times but one. As I was not that sure of the size of the difference attributed by the model since I thought the fact that knights have such a high multicollinearity with development cards could be lowering the importance of army against road, a controlled experiment was ran with only the variables respective to the two Victory Point flags:
+
+<img width="989" height="590" alt="Image" src="https://github.com/user-attachments/assets/bd7dc219-f6ae-4843-bfb6-5b6b0281b239" />
+
+---
+
+
+<img width="778" height="420" alt="Image" src="https://github.com/user-attachments/assets/3d10c432-cf34-4e0c-8e3a-1d791a1acf3c" />
+
+---
+
+<img width="989" height="590" alt="Image" src="https://github.com/user-attachments/assets/5ba2bfdd-601f-43f5-9932-2da29acc9522" />
+
+
+### A landslide victory to Longest Road.
+
+
+
+----
+
+
+
+## What is the most efficient Catan game possible?
+
+The biggest takeaway from any analysis done in this project is that efficiency is king for a successful game of Catan. Models heavily penalize low efficiency games (sunken cost chasing, not enough upgraded settlements) while strongly rewarding efficient ones. Answering "What is the most efficient way to win in Catan?" is a heavily nuanced and subjective question that will depend on every facet of the current game being played, since every game is vastly different and there is no way to have the same strategy every time: the resources available to you (for example, if a lot of ore is at your disposable, then pursuing dev cards and cities as soon as possible is key), the surrounding players (if they are aggressive traders, it might be best to diversify your portfolio over pip efficiency), or cost opportunities in the game (no player has more than 2 knights while you have a good source of ore and sheep). However, for knowledge, these are the 5 most common Catan winning compositions and how they compare to our findings:
+
+
+
+<img width="1189" height="590" alt="Image" src="https://github.com/user-attachments/assets/cbd085b5-f7bd-4d8f-9157-8e5c18e62c29" />
+
+
+1. None of the top 3 most popular combination has more than 2 cities, with the third most popular not even upgrading its second original settlement and the first and third most popular combination relying heavily on the settlements so undervalued by the model.
+
+2. 4/5 of the most popular winning combinations hold Largest Road, which is genuily surprising even if the models spent the entire time hyping the road achievement up
+
+3. There seem to be clear clusters between settlements and longest road (which makes sense, as a lot of settlements require a lot of roads and a lot of roads give lots of opportunities to cost effective settlements) against cities and development card purchases (which would require a lot of ore, the most scarce resource that depending on the state of the board and the players board might not ever be a valuable strategy.) Speaking of clusters, a great segway:
+
+## Cluster Analysis
+
+
+
+KEY TAKEAWAYS
 
 **Starting position barely matters.** 28.1% is only marginally above random (25% in a 4-player game). This contradicts what many Catan players believe — where you place your initial settlements gives you almost no edge. The snapshot-only model at 47.7% is consistent with the 75% model ceiling, confirming that board state at checkpoints is mildly predictive but not the real signal. The behaviour-only model at 81.9% is the most telling number: what you *do* in the game is far more important than where you started or even what your board looks like at any given snapshot.
 
-*[Placeholder — beeswarm plot visualisation from notebook.]*
 
-### The Core Finding — What Actually Drives Winning
+**Urbanizing early.** According to all findings, building a city as quickly as possible is one of the major drivers in a successful game. And if for any Catan player the idea to build a city when possible is not a completely new discovery, the importance placed on it by the models over other forms of expansion has some interesting roots: urbanizing your two cities as quickly as possible is by far the quickest and most efficient way to compound resources as early as possible.
 
+Just comparing it against building your third settlement versus your first city (which will both on paper result in +3 income possibilities) gives us room to understand this. For starters, a city will cost 5 resources, over the at the very minimum 6 to the usual 8 a settlement will cost. Not only that, but it is almost impossible that the third settlement will have a better pip score than the first or second settlement. Thus, early urbanization on both settlements will almost always be more efficient than the third settlement, given the 2 to 4 resources saved per city versus a new settlement as well as an increasing chance at better and more resources due to the 2x multiplier on the better pip score.
 
+Now, this has some caveats:
+
+1. Eventually, you have to build new settlements. And if you wait for a double city, there might not be enough space on the board. This means every player will have to adjust and control their surroundings, as it is probably not a good idea to wait for the second city if a neighbour is building a road to your last available hexagon space.
+
+2. This strategy will not work without wheat and especially consistent ore access. Players placing settlements on no ore or weak ore are at a disadvantage to follow these tips from the models. But that is probably the reason ore ranked so highly against other resources.
 
 ---
 
