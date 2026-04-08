@@ -335,9 +335,6 @@ Because the models almost never assign `winner = 1` at the row level (recall ≈
 ## Models — Overview Across All Three Horizons and Major Limitations
 
 
-<img width="984" height="540" alt="Image" src="https://github.com/user-attachments/assets/41d1e4c8-db7d-4ff1-9146-f84dfb57fd81" />
-
----
 
 
 Obviously, comparing game-level accuracy at a snapshot point versus at the end of the game is akin to comparing apples and oranges. The models do not share the same purpose nor do they have access to anywhere near the same information. It must also be noted that despite the **end-game model** obviously accessing end-game information, the variables retained do not leak any direct VP count (see `catan_101_model.ipynb`).
