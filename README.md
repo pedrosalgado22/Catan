@@ -322,13 +322,7 @@ The class imbalance is structural, with always one and ONLY one winner per `game
 
 The models' goal is to consistently place the true winner at the top of the probability ordering within each group of four players. Row-level precision, recall, and F1 are computed separately for diagnostics purposes.
 
-### Confusion Matrices
 
-Because the models almost never assign `winner = 1` at the row level (recall ≈ 0.02 in the 50% model, 0.18 in the 75% model), standard confusion matrices look uncharacteristic. The pattern is genuinely interesting: a near-empty true positive cell at 50% reflects the extreme probability compression at that horizon and leftover game variance at 50% mark, with the model having near-zero confidence to actually predict a winner, while the 75% and 100% matrices show progressively more confident separation as more game information becomes available. The evolution across the three matrices tells a clear story about how the models increase in confidence for their predictions as more data becomes available and less variance in the game remains.
-
----
-
-<img width="984" height="540" alt="Image" src="https://github.com/user-attachments/assets/f7441d40-22cf-447e-b133-3aed179e4bab" />
 
 ---
 
