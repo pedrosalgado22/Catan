@@ -960,11 +960,11 @@ The biggest takeaway from any analysis done in this project is that efficiency i
 
 
 
-1. None of the top 3 most popular combinations has more than 2 cities, with the third most popular not even upgrading its second original settlement, and the first and third most popular combinations relying heavily on settlements, so undervalued by the model throughout this project.
+1. None of the top 3 most popular combinations have more than 2 cities, with the third most popular not even upgrading its second original settlement, and the first and third most popular combinations relying heavily on them, undervalued by the model throughout this project.
 
 2. 4 out of 5 of the most popular winning combinations hold Longest Road, which is genuinely surprising even if the models spent the entire time hyping the road achievement up. At every corner of this project, Longest Road seems a clear winner over its volatile flag competitors.
 
-3. There seem to be clear clusters between settlements and Longest Road (which makes sense, as a lot of settlements require a lot of roads and a lot of roads give lots of opportunities for cost effective settlements) against cities and development card purchases (which would require a lot of ore, the most scarce resource that depending on the state of the board and the players' positions might not ever be a valuable strategy). And speaking of clusters, a great segue:
+3. There seem to exist some defined clusters between settlements and Longest Road (which makes sense, as a lot of settlements require a lot of roads and a lot of roads give lots of opportunities for cost effective settlements) against cities and development card purchases (which would require a lot of ore, the most scarce resource that depending on the state of the board and the players' positions might not ever be a valuable strategy). And speaking of clusters, a great segue:
 
 ## Cluster Analysis
 
@@ -1006,11 +1006,13 @@ KEY TAKEAWAYS
 
 Just comparing it against building your third settlement versus your first city (which will both on paper result in +3 income possibilities) gives us room to understand this. For starters, a city will cost 5 resources, over the at the very minimum 6 to the usual 8 a settlement will cost. Not only that, but it is almost impossible that the third settlement will have a better pip score than the first or second settlement. Thus, early urbanization on both settlements will almost always be more efficient than the third settlement, given the 2 to 4 resources saved per city versus a new settlement as well as an increasing chance at better and more resources due to the 2x multiplier on the better pip score.
 
-Now, this has some caveats:
+This has some caveats:
 
-1. Eventually, you have to build new settlements. And if you wait for a double city, there might not be enough space on the board. This means every player will have to adjust and control their surroundings, as it is probably not a good idea to wait for the second city if a neighbour is building a road to your last available hexagon space.
+1. Eventually, you have to build new settlements. And if you wait for your double city, there might not be enough space on the board. This means every player will have to adjust and control their surroundings, as it is probably not a good idea to wait for the second city if a neighbour is building a road to your last available hexagon space.
 
-2. This strategy will not work without wheat and especially consistent ore access. Players placing settlements on no ore or weak ore are at a disadvantage to follow these tips from the models. But that is probably the reason ore ranked so highly against other resources.
+2. These moves will not work without early wheat and especially ore access. Players placing settlements on no ore or weak ore are at a disadvantage to follow these advices from the algorithms (but that is probably the reason ore ranks so highly against other resources).
+
+Now, saying to build a city early is different than saying to prioritize tall playing. What seems to be evident is that regardless of the game strategy, getting a city off the ground early is the best way to compound your resources to then follow whatever strategy you want (and your portfolio allows).
 
 ---
 
