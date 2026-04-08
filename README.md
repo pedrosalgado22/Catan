@@ -821,7 +821,10 @@ A dilution factor diagnostic was run to verify the remaining correlations were n
 
 
 
-1. The "behaviour" family, with no VP components, ranks higher for losers than winners, with losers showing a higher behavioural SHAP magnitude than winners. This is essentially all the sunken cost absorbed by losers and how much higher it tends to be compared to winners. All the roads built without capturing the 2 VP flag, all the development cards bought without achieving the largest army or getting lucky enough to score a victory point. This visualization is one of the most powerful in displaying the issues with overinvestment in Catan.
+
+----
+
+1. The "behaviour" family, with no VP components, ranks higher for losers than winners, with losers showing a higher behavioural SHAP magnitude than winners as they never translated into VP components. This is essentially all the sunken cost absorbed by losers that and how much higher it tends to be compared to winners. All the roads built without capturing the 2 VP flag, all the development cards bought without achieving the largest army or getting lucky enough to score a victory point. This visualization is one of the most powerful in displaying the issues with overinvestment in Catan.
 
 ---
 
@@ -862,7 +865,7 @@ A common debate amongst Catan players is which resource is the most valuable, wi
 
 2. One thing that caught my eye immediately with suspicion was just how much the SHAP models valued brick and wool, right below ore (although at different scales). This was very suspicious to me, as it did not correlate to my experience. And as soon as I saw the beeswarm, everything made sense. The model does give them a lot of importance, a lot of negative importance. The beeswarm practically shows a negative correlation to brick drawn and a more ambiguous, still negative importance to wool. This is the model's polite version of saying that a player whose hand is commonly filled by these two resources should wait for the next game. (However, the models do like a brick start, probably due to the early doors it unlocks as well as trade requests. A practically inverse beeswarm for the start when compared to its drawing in the full game.)
 
-3. Grain and lumber have more ambiguous beeswarms, sitting between the ore fascination and the brick disgust felt by the algorithms when it comes to resources. However, grain's left tail is worryingly long and blue, displaying that a lot of grain might actually be detrimental to a game, which makes sense since everything in the game requires one grain, except for cities which require two (and 3 ore, hence the ore fascination). Basically, you need grain in moderation, since almost every path requires some of it but you cannot do anything with 6 wheats in your hand that does not require an exorbitant amount of other resources.
+3. Grain and lumber have more ambiguous beeswarms, sitting between the ore fascination and the brick disgust felt by the algorithms when it comes to resources. However, grain's left tail is worryingly long and blue, displaying that a lot of grain might actually be detrimental to a game. Basically, you need grain in moderation, since almost every path requires some of it but you cannot do anything with 6 wheats in your hand that does not require an exorbitant amount of other resources.
 
 4. Lumber, with a similarly ambiguous beeswarm, is not as negative as wheat when it comes to exaggerated holding, probably due to the fact that it is "easier" to get rid of a full hand of lumber than wheat (the option to default to roads, which require 50% lumber, is always there, while meanwhile the only thing requiring more than 33% grain is a city, which will require 60% of the game's most valuable resource). Also, starting without lumber is, according to the graph, a pretty bad sign.
 
@@ -981,16 +984,39 @@ A concise cluster analysis was done on final Victory Point sources to identify s
 <img width="989" height="590" alt="Image" src="https://github.com/user-attachments/assets/693f3f1b-9bf4-4122-b57e-13524ad592fc" />
 
 
+1. As expected, the most balanced cluster is by far the most common winning game, with Cluster 1 and its heavier urbanization and army coming in second. These two clusters combined form an absolute majority of winning games, displaying the two most common winning strategies in Catan and how they differ from each other, with Cluster 1 scoring the highest where Cluster 3 scores the lowest and vice versa to a larger degree (more on key takeaways).
+
+2. Cluster 0, characterized by a very lucky draw from the development card deck, is the least common winning game cluster, which is understandable since every time you buy a development card there is a 5/25 chance to pull a VP and this winning pattern is characterized by pulling 2 to 3+ of them while not pulling enough knights out of the 14 available in the same deck to win Largest Army. Still, the fact that this strategy even qualified as a winning game cluster is an interesting revelation by itself.
+
+3. Cluster 2 displays a respectable number as the third biggest cluster, with 6,249 winning games where the winning player grabbed both volatile victory point flags, one of my own major shocks as I cannot recall a lot of personal experiences where this strategy actually succeeded, as the risk of falling into a sunken cost fallacy in at least one of them is usually too high.
+
+
 ---
 
-<img width="1590" height="515" alt="Image" src="https://github.com/user-attachments/assets/ca83e09b-8fb8-4280-8b0a-17e917a0bee6" />
+<img width="1190" height="1014" alt="Image" src="https://github.com/user-attachments/assets/c210264e-cd5a-42bf-b71c-ad03b75d933d" />
+
+The most interesting part of the resource distribution per cluster is that it is not as skewed as one might think. Despite having obvious patterns that dictate a player's strategy from the beginning of the game, there are not as many major skews as one might have thought, indicating that a lot of the different winning strategies come down to player choice, taking advantage of the best cost opportunities at specific times in the game, and making efficiency moves at the right moment, rather than being forced throughout a whole game to play a specific style.
+
+1. For example, Cluster 1, a tall and army heavy cluster, has the biggest brick mean, more than both Longest Road clusters. Cluster 0, which wins due to development cards, has by far the lowest wool mean. Cluster 1 has the lowest grain dependency despite so many cities. The 2 clusters with the most lumber? The ones without Longest Road. For every distribution correlated with a winning strategy, there is one inversely correlated.
+
+2. All winning players have a decent access to all resources, with only wool in Cluster 0 being worryingly low (a cluster with the highest strength in development cards, by the way). A key reading from this might be that winning is less about having a monopoly on a specific resource and more about multi-resource liquidity. Winners are generalists who specialize at the margins.
+
+3. There are still however some patterns, most notably in the starting resources. Clusters 0 and 1 load the highest on ore, as the two tall playing clusters. Cluster 0's lack of starting brick and Cluster 2's lack of ore probably played a role in those games going in said directions.
+
+In a game like Catan, the board is naturally chaotic and skewed. One person gets all the ore, another gets all the wheat. But the game's rules are rigid: a city always costs exactly 3 ore and 2 wheat. This creates a bottleneck effect where your success is entirely dictated by your rarest resource, not your most abundant one. If you have 20 ore but zero wheat, you are effectively paralyzed. The flatness in the resource data proves that winners are players who have successfully smoothed out the board's natural messiness. They use ports and trades to shed their useless surpluses and shore up their deficits, reaching a state of economic equilibrium that the dice alone would never have provided.
+
+This balance is also a direct result of opportunistic pivoting, which is essentially the human element fighting back against the board's geometry. Catan is a zero sum game of space; if you settle on the high probability ore, you are physically blocked from the high probability brick. This is the inverse correlation noted above. A winner does not just sit on their ore and hope for the best; they recognize when the cost of a victory point in one direction, like building a long road, becomes too high because they lack the resources or the space. At that moment, they pivot. They take the lumber they did not really want and trade it away or use it for a surgical expansion toward a port. The data looks consistent because winning strategies eventually converge on the same level of efficiency, regardless of where they started.
+
+Ultimately, the clusters do not show four different types of players so much as four different ways to solve the board's scarcity. By the end of a game, a winner has transformed a skewed, random production into a highly specialized, efficient engine. What we are not seeing is the random output of a board game; what we are seeing is the statistical signature of 40,000 people successfully navigating a complex economic puzzle.
+
+## Final Takeaways
 
 
 
+<img width="889" height="490" alt="Image" src="https://github.com/user-attachments/assets/a877abb0-664d-4bdc-a9ce-3a43e2cba466" />
 
-KEY TAKEAWAYS
 
-**Starting position barely matters.** 28.1% is only marginally above random (25% in a 4-player game). This contradicts what many Catan players believe — where you place your initial settlements gives you almost no edge. The snapshot-only model at 47.7% is consistent with the 75% model ceiling, confirming that board state at checkpoints is mildly predictive but not the real signal. The behaviour-only model at 81.9% is the most telling number: what you *do* in the game is far more important than where you started or even what your board looks like at any given snapshot.
+**Starting position barely matters.** 27.9475% is only marginally above random (25% in a 4-player game). This contradicts what many Catan players believe — where you place your initial settlements gives you almost no edge. The snapshot-only model at 47.7% is consistent with the 75% model ceiling, confirming that board state at checkpoints is mildly predictive but not the real signal. The behaviour-only model at 81.9% is the most telling number: what you *do* in the game is far more important than where you started or even what your board looks like at any given snapshot.
 
 
 **Urbanizing early.** According to all findings, building a city as quickly as possible is one of the major drivers in a successful game. And if for any Catan player the idea to build a city when possible is not a completely new discovery, the importance placed on it by the models over other forms of expansion has some interesting roots: urbanizing your two cities as quickly as possible is by far the quickest and most efficient way to compound resources as early as possible.
@@ -1004,6 +1030,9 @@ This has some caveats:
 2. These moves will not work without early wheat and especially ore access. Players placing settlements on no ore or weak ore are at a disadvantage to follow these advices from the algorithms (but that is probably the reason ore ranks so highly against other resources).
 
 Now, saying to build a city early is different than saying to prioritize tall playing. What seems to be evident is that regardless of the game strategy, getting a city off the ground early is the best way to compound your resources to then follow whatever strategy you want (and your portfolio allows).
+
+
+ as if one takeaway that we can take from their moderate vs null scores in other fields is that Cluster 3 is more versatile during the course of a game, allowing a quick pivot to other cluster by getting army or going all in in improving settlements to cities unlike Cluster 1 ( and even 0) which is heavily dependent on cities and development, displayed by the near 0 values in road or settlements both Cluster 1 and its luckier brother Cluster 0 present as well as a more verstaible resrouce pool, unlike 1 and 0 which are pratically impossible to pull off without an efficient ore pool of your own.
 
 ---
 
