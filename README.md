@@ -16,9 +16,9 @@ An end-to-end data science project extracting, engineering, cleaning and modelli
 
 The project is structured around three interconnected goals:
 
-1. **General data exploration** — understand the basic statistical patterns around winning
-2. **Win driver analysis** — Identify and quantify which game features are the main structural drivers of a win
-3. **Predictive modelling** — construct models that attempt to minimize the variance remaining at 50% and 75% of the game and sucessfully predict the winner
+1. **General data exploration/visualization** — Understand the basic statistical patterns around winning. Since Catan is such a personal, subjective, and volatile game, a main focus of this project was placed on effective data visualization. There is no single recipe to win, and everyone's strategy is personal. This project recognizes that Catan is too unpredictable and different game to game for a simple list of top features to be useful. Instead, the priority was on providing fun, easy to read visualizations that everyone can take and apply to their own strategies. At the end of the day, Catan is a board game whose fun comes from its always different landscape, and this project recognizes its place as such.
+2. **Win driver analysis** — Identify and quantify which game features are the main structural drivers of a win.
+3. **Predictive modelling** — Construct models that attempt to minimize the variance remaining at 50% and 75% of the game and sucessfully predict the winner.
 
 ---
 
@@ -940,6 +940,8 @@ Another long lasting debate amongst Catan players, which throughout this project
 <img width="989" height="590" alt="Image" src="https://github.com/user-attachments/assets/5ba2bfdd-601f-43f5-9932-2da29acc9522" />
 
 
+
+
 ### A landslide victory to Longest Road.
 
 
@@ -957,13 +959,41 @@ The biggest takeaway from any analysis done in this project is that efficiency i
 <img width="1189" height="590" alt="Image" src="https://github.com/user-attachments/assets/cbd085b5-f7bd-4d8f-9157-8e5c18e62c29" />
 
 
-1. None of the top 3 most popular combination has more than 2 cities, with the third most popular not even upgrading its second original settlement and the first and third most popular combination relying heavily on the settlements so undervalued by the model.
 
-2. 4/5 of the most popular winning combinations hold Largest Road, which is genuily surprising even if the models spent the entire time hyping the road achievement up
+1. None of the top 3 most popular combinations has more than 2 cities, with the third most popular not even upgrading its second original settlement, and the first and third most popular combinations relying heavily on settlements, so undervalued by the model throughout this project.
 
-3. There seem to be clear clusters between settlements and longest road (which makes sense, as a lot of settlements require a lot of roads and a lot of roads give lots of opportunities to cost effective settlements) against cities and development card purchases (which would require a lot of ore, the most scarce resource that depending on the state of the board and the players board might not ever be a valuable strategy.) Speaking of clusters, a great segway:
+2. 4 out of 5 of the most popular winning combinations hold Longest Road, which is genuinely surprising even if the models spent the entire time hyping the road achievement up. At every corner of this project, Longest Road seems a clear winner over its volatile flag competitors.
+
+3. There seem to be clear clusters between settlements and Longest Road (which makes sense, as a lot of settlements require a lot of roads and a lot of roads give lots of opportunities for cost effective settlements) against cities and development card purchases (which would require a lot of ore, the most scarce resource that depending on the state of the board and the players' positions might not ever be a valuable strategy). And speaking of clusters, a great segue:
 
 ## Cluster Analysis
+
+A concise cluster analysis was done on final Victory Point sources to identify some of the early patterns observed above:
+
+
+
+<img width="628" height="723" alt="Image" src="https://github.com/user-attachments/assets/1b694a69-e738-4f61-a6da-54e60c5bf6fc" />
+
+---
+### 4 main winning clusters are identified:
+
+1. **Cluster 0:** Maximum strength on cities and development card victory points. These are the classic "playing tall", ore-rich games, as the resource is key for both. Interestingly, this cluster loads very low on Largest Army, which is peculiar since a maximum in development card victory points indicates a high volume of development card purchases, from which knights constitute a large majority of the deck. These are games where the player builds tall first, and the maximum development card VPs indicate that they got lucky when drawing, pulling a number of VP cards multiple standard deviations above the regular median. A minor third settlement strength still shows that expansion holds some importance even in these games.
+
+2. **Cluster 1:** The other, more likely side of the Cluster 0 strategy. A high strength on cities, indicating a preference for tall over wide, with a much lower but still relevant development card VP presence and a maximum on Largest Army. This is a similar game with likely similar resources available and a similarly high purchase of development cards, but where the odds were less in the player's favour, giving them a lot of knights (the most common card in the development deck) instead of the victory points scarcely present in it. It is likely that this game is a lot more common than the previous, with Cluster 0 being a "luckier" version of the same strategy.
+
+3. **Cluster 2:** The most peculiar cluster, as both volatile victory point achievements record near maximum strength. These are games where the winning player managed to get both Largest Army and Longest Road, with the rest of their victory points coming from settlements, displaying a wide game occupying a lot of the board with a high rate of development card purchases and a complete distaste for urbanization. The fact that Longest Road is not accompanied by maximum settlement strength indicates that this is probably an inefficient strategy, since not taking full advantage of a big road network to build settlements is a loss of efficiency. Also, the near zero cities strength is ridiculous, especially given that there was apparently a decent amount of ore available when looking at army and development card VPs. Probably the most uncommon cluster in general, the most inefficient and most certainly the least preferred by the models according to the results, but still an evidently important winning strategy in Catan.
+
+4. **Cluster 3:** Most likely the cluster in which the top combinations above belong to, as well as the most common winning strategy in Catan due to its diversity in resources used and its dependency on more common resources. This game is characterized by a wide over tall strategy, in which settlements and Longest Road naturally retain maximum strength, but still a well balanced game, displaying moderate strength in cities (indicating that at least the best pip score settlements were urbanized) as well as a low to moderate development card VP presence. This is the most well balanced winning game, not heavily dependent on any single resource and a full maximization of its road network to build settlements.
+
+---
+
+<img width="989" height="590" alt="Image" src="https://github.com/user-attachments/assets/693f3f1b-9bf4-4122-b57e-13524ad592fc" />
+
+
+---
+
+<img width="1590" height="515" alt="Image" src="https://github.com/user-attachments/assets/ca83e09b-8fb8-4280-8b0a-17e917a0bee6" />
+
 
 
 
