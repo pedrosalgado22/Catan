@@ -219,7 +219,8 @@ The **Level** column indicates whether a variable is identical for all four play
 | 146 | `has_port_access_at_50` | Player had established port access by the 50% mark (bool) | Player |
 | 147 | `first_to_city_at_50` | First player to build a city and did so by the 50% mark (bool) | Player |
 
-**Notes on specific variables:**
+
+### Notes on specific variables:
 
 1. `has_largest_army_at_25pct` and `has_longest_road_at_25pct` are technically player-level but are empirically near-zero variance (0.000023 and 0.000348 respectively) across the full clean dataset, as no player claims either achievement by the 25% mark in virtually any game. 
 
@@ -274,7 +275,7 @@ The extraction pipeline parses every game JSON and produces one row per player p
 
 Per-player engineered features (dev card efficiency, trade success rate, seven ratio, income per turn, VP per turn, resources per city) computed inline. Within-game income and VP ranks added post-aggregation. Output saved to `catan_complete.parquet`.
 
-### See `jsonextraction.ipynb` for additional information.
+*See `jsonextraction.ipynb` for additional information.*
 
 
 ---
@@ -298,16 +299,16 @@ Some features like `has_port_access_at_50` and `first_to_city_at_50` were engine
 | `player_X_total_from_bank` sum == `total_X_drawn` per game (all 5 resources) | ✓ |
 | Snapshot Longest Road vs. end-game | ✓ |
 | Snapshot Largest Army vs. end-game | ✓ |
-| `achieved_longest_road` vs `vp_longest_road` mismatches | 0 across full dataset (161,604 rows) ✓ |
-| `achieved_largest_army` vs `vp_largest_army` mismatches | 0 across full dataset (161,604 rows) ✓ |
+| `achieved_longest_road` vs `vp_longest_road` mismatches | ✓ |
+| `achieved_largest_army` vs `vp_largest_army` mismatches | ✓ |
 | Winner uniqueness | ✓ |
 | VP total formula reconstruction | ✓ |
 | Dev cards used ≤ bought, knights played ≤ dev cards bought | ✓ |
 | Cities ≤ 4, roads ≤ 15, total dev cards ≤ 25 per game | ✓ |
-| Port edge and corner mapping | 1,188/1,188 valid ✓ |
-| Resource stats and activity stats internal consistency | 0 mismatches ✓ |
+| Port edge and corner mapping | ✓ |
+| Resource stats and activity stats internal consistency | ✓ |
 
-### See `parquetcleaning.ipynb` for additional information.
+*See `parquetcleaning.ipynb` for additional information.*
 
 
 ---
@@ -417,7 +418,7 @@ Among the 4,811 games the best ensemble called incorrectly:
 
 Looking at the cumulative correctiveness:
 
-> Partial-credit formula used: Top1 + miss_rate*(0.6*Rank2 + 0.3*Rank3 + 0.1*Rank4)
+> Partial-credit formula used: Top1 + miss_rate*( (0.6)Rank2 + (0.3)Rank3 + (0.1)Rank4 )
 
 ---
 
@@ -506,7 +507,7 @@ Despite the percentage of the leader being the winner increasing by 5.83%, the p
 
 ---
 
-While the first part makes sense, since as the game progresses so does the standard deviation across all players' Victory Points, making ties less frequent, the fact that the percentage of leader including ties actually marginally drops shows the amount of variance available in a game of Catan. A model that guesses that the leader at three quarters of the game wins would be right less than 40% of the time, while a model that also correctly guesses the winner in 100% of the ties would be correct about the final winner less often than a model capable of doing the same at 50%. However, since there are fewer ties and fewer 3/4-way ties, the model is expected to get closer to that baseline than the previous one.
+While the first part makes sense, since as the game progresses the leftover standard deviation decreases, making ties less frequent, the fact that the percentage of leader including ties actually marginally drops shows the amount of variance available in a game of Catan. A model that guesses that the leader at three quarters of the game wins would be right less than 40% of the time, while a model that also correctly guesses the winner in 100% of the ties would be correct about the final winner less often than a model capable of doing the same at 50%. However, since there are fewer ties and fewer 3/4-way ties, the model is expected to get closer to that baseline than the previous one.
 
 ---
 
@@ -639,13 +640,13 @@ Despite the obvious fact that unstealable points would always be more valuable t
 
 ## 100% Model (`catan_100model.ipynb`)
 
-### Purpose and Framing
+### Purpose and Framing — 100% Model
 
 At the end of the game, the winner is already known. There is no real-world prediction value in building a model that identifies the winner of a finished game whose complete information you already possess. Thus, **the main purpose of this notebook is not to predict anything but to understand the latent factors and patterns that winning games in Catan have.**
 
 Still, before the deep dive into the SHAP analysis to figure out which variables matter most in a winning game, the original algorithm families previously run in the 50_model and 75_model were also experimented in this dataset just to understand how much more information could be added to the model with so much more data.
 
-### Feature Selection
+### Feature Selection — 100% Model
 
 All 147 starting features were originally considered, as well as the same feature engineering class from the 75_model. From the original 147, everything that allowed models to track Victory Points at the end of the game was dropped, directly or indirectly, before the predictive model. This included features such as direct VP counts, final cities, settlements, and achievement tallies that allowed the model to reconstruct VP count, as well as any derived or engineered feature that used one of the original direct VP leakage sources. Although preventing end game leakage in an end game set is paradoxical, the goal here was to run the previous features used in the 75_model along with the game information features that the model had no access to in midpoint terms, to understand just how much information these are able to add to a predictive model (and how big the loss was in not having their snapshot counterparts). These end game statistics with no direct VP leakage include variables such as `rolling_income`, `rolling_loss`, `trade_income`, `trade_loss`, `dev_card_income`, `dev_card_loss`, `robbing_income`, `robbing_loss`, `total_resource_income`, `total_resource_loss`, `total_resource_score`, `income_per_turn`, `income_rank_in_game` (see `catan_100model.ipynb` for more information).
 
@@ -734,7 +735,7 @@ The increase in recall and predictions with a predicted P between 0–0.2 and 0.
 
 ---
 
-### Multicollinearity Analysis
+### Multicollinearity Analysis — 100% Model
 
 Before running a full SHAP analysis, a dedicated multicollinearity analysis was performed to address a known problem: when two features are nearly identical, SHAP distributes credit between them in ways that are mathematically valid but semantically meaningless, making each appear less important than it truly is. This also happens in Permutation, where importance has the same problem (when you shuffle one feature, its correlated partner compensates, making the shuffled feature appear unimportant). 
 
@@ -901,7 +902,7 @@ A common debate amongst Catan players is which resource is the most valuable, wi
    - The 4 tiles versus ore's 3 (but that does not seem to affect lumber as much).
    - The fact that wheat is one of only 2 resources that have nothing where they are required at 50% or more (although wool has an even lower threshold, at 33%).
    - Grain's importance is dissipated as a consequence of low feature variance and marginal utility saturation, where it acts as a baseline state that everyone owns, everyone can trade for, and everyone prepares for, while wool is more of a specialized resource for strategies like development cards (regardless, they are still available in the same quantities).
-   - The connection wheat has to the most valuable, most required resource in the game (ore) lowers its value, as to get rid of big quantities of wheat you need a lot of the scarcest material (the possibility that makes the most sense, as I guess wheat without an ore source is useless. It is still a bit of a shocking result though).
+   - The connection wheat has to the most valuable, most required resource in the game (ore) lowers its value, as to get rid of big quantities of wheat you need a lot of the scarcest material (the possibility that makes the most sense, as I guess wheat without an ore source is inefficient.
 
    Regardless, this barely makes sense to me, as they are available in similar hex counts and have the same development card requirement. In vanilla games, wool and wheat are available in similar quantities, and grain is needed for everything wool is but with the added cities requirement as well.
 
@@ -936,7 +937,7 @@ Another long lasting debate amongst Catan players, which throughout this project
 
 
 
-### A landslide victory to Longest Road.
+1. A landslide victory to Longest Road.
 
 
 
@@ -956,15 +957,15 @@ The biggest takeaway from any analysis done in this project is that efficiency i
 
 1. None of the top 3 most popular combinations have more than 2 cities, with the third most popular not even upgrading its second original settlement, and the first and third most popular combinations relying heavily on them, undervalued by the model throughout this project.
 
-2. 4 out of 5 of the most popular winning combinations hold Longest Road, which is genuinely surprising even if the models spent the entire time hyping the road achievement up. At every corner of this project, Longest Road seems a clear winner over its volatile flag competitors.
+2. 4 out of 5 of the most popular winning combinations hold Longest Road, which is genuinely surprising even if the models spent the entire time hyping the road achievement up. At every corner of this project, Longest Road seems a clear winner over its volatile flag competitor.
 
-3. There seem to exist some defined clusters between settlements and Longest Road (which makes sense, as a lot of settlements require a lot of roads and a lot of roads give lots of opportunities for cost effective settlements) against cities and development card purchases (which would require a lot of ore, the most scarce resource that depending on the state of the board and the players' positions might not ever be a valuable strategy). And speaking of clusters, a great segue:
+3. There seem to exist some defined clusters between settlements and Longest Road (which makes sense, as a lot of settlements require a lot of roads and a lot of roads give lots of opportunities for cost effective settlements) against cities and development card purchases (ore-based strategies, highly efficient to a user with access to it). This graph introduces the idea of some well defined clusters when it comes to winning strategies, suggesting that some level of elasticity might exist when it comes to winning against completely uncorrelated game winning achievements. Speaking of cluster:
 
 ## Cluster Analysis
 
 A concise cluster analysis was done on final Victory Point sources to identify some of the early patterns observed above:
 
-
+---
 
 <img width="628" height="723" alt="Image" src="https://github.com/user-attachments/assets/1b694a69-e738-4f61-a6da-54e60c5bf6fc" />
 
@@ -1019,11 +1020,16 @@ Ultimately, the clusters do not show four different types of players so much as 
 
 
 
-<img width="889" height="490" alt="Image" src="https://github.com/user-attachments/assets/a877abb0-664d-4bdc-a9ce-3a43e2cba466" />
 
 
 **Starting position barely matters** — One of the biggest Catan debates relates to the importance of your starting position, whether starting first or even starting last is the most beneficial. This is contradicted when checking the statistics, as the Ablation stats only give a 27.9475% predictive ability to Starting Position, marginally above the random 25% baseline. Where you place in the order pack makes no difference. The behaviour-only model (no snapshot or VP count variables) at 81.9% is the most telling number: what you do in the game is far more important than where you started or even what your board looks like at any given snapshot.
 
+
+
+<img width="889" height="490" alt="Image" src="https://github.com/user-attachments/assets/a877abb0-664d-4bdc-a9ce-3a43e2cba466" />
+
+
+---
 
 **Urbanizing early** — According to all findings, building a city as quickly as possible is one of the major drivers in a successful game. And if for any Catan player the idea to build a city when possible is not a completely new discovery, the importance placed on it by the models over other forms of expansion has some interesting roots: urbanizing your two cities as quickly as you can is by far the quickest and most efficient way to compound resources as early as possible.
 
@@ -1037,12 +1043,20 @@ This has some caveats:
 
 Now, saying to build a city early is different than saying to prioritize tall playing. What seems to be evident is that regardless of the game strategy, getting a city off the ground early is the best way to compound your resources to then follow whatever strategy you want (and your portfolio allows). Speaking of building cities:
 
+---
+
 **Cities Lead Every Analysis, Every Model, Every Metric, and Every Horizon** — There is no point in this project where cities are not the dominant factor. They top built-in importance, permutation importance, mean and permutation SHAP. They hold the strongest pairwise interaction in the dataset. `events_first_city_turn` is the only behavioural variable to survive in permutation importance once all VP components are present, meaning even after the model can directly see how many cities you ended with, when you built your first one still matters independently. The decision on playing tall will depend on both the resources avaliable at any time to the player as well as its personal preference, and will not be an avaliable strategy in all games, mainly in the beginning where resource distribution is the most skewed. As stated at the start, this project is not necessarily focused on providing everyone with a strict recipe in how to win at Catan, but to serve as an additional fun tool to aid and redirect your strategies. However, if it was up to the algorithms to write a recipe for such, they clearly would rank spamming cities as the first, second and third strategies, which might not exactly be the full picture:
+
+---
 
 
 **Is City Importance Overstated?** — Models struggle understand that a city is an upgrade of a settlement after the third city. It sees two independent columns, `vp_cities` and `vp_settlements`, with no semantic awareness that one was built by consuming the other. What it does pick up on is the statistical relationship between them. The 0.981 pairwise interaction, the strongest in the entire dataset, tells you the model learned that their joint distribution matters enormously. The −0.74 snapshot correlation it found at the 50% and 75% marks captures the wide-vs-tall tradeoff statistically, but it arrives at these through correlation, not through any understanding of the underlying mechanic. So is city importance partially inflated? Probably yes. If it properly understood the upgrade after the third built city, it might attribute less standalone importance to city count as a raw number and more to the efficiency of the transition itself, which is exactly what `events_first_city_turn` (a city built without the additional settlement cost) partially captures and why that variable survives in permutation importance even after the model can see the final city count directly. However, city importance is not purely an artifact of this correlation. A city produces double resources per dice roll compared to the settlement it replaced, and is by any metric a more efficient way of coumpounding resources and VPs when compared to building another settlement (given all resources are equally avaliable, which again, is an assumption that holds in a hypotesis but rarely in a real game, hence why this strategy will vary so significantly, and why models value ore so highly). That compounding income advantage accumulates across every remaining turn and funds every other strategic path. The model captures this through the interaction between cities and income-related variables. City importance is probably somewhat overstated at the raw magnitude level due to the model not internalizing the VP tradeoff, but the directional conclusion, that cities matter more than any other single factor, holds up on the resource compounding argument alone, independent of the VP counting issue. A more accurate statement than saying that models overestimate cities would probably be that models underestimate settlements, since cities ranking so highly makes sense, while settlements having such ambiguous importance levels throughout does not. 
 
+---
+
 **Settlements Are Undervalued by the Models, Probably More Than Any Other Feature in This Project** — Throughout every analysis, the model assigns an ambiguous and often penalizing role to settlements, despite them being the foundational building block of any Catan strategy. The beeswarm is the clearest evidence: it is the only VP component where high values push the prediction in both directions simultaneously, creating a near-perfect conditional relationship. The model struggles heavily with distinguishing between a successful wide expansion and a failure to urbanize, both of which produce a high settlement count at game end. This is not a flaw in the analysis, but more of an accurate reflection of the game's duality. Five settlements and zero cities versus five settlements and two cities represent completely different strategic realities, a distinction the model only resolves through its interaction with `vp_cities` at 0.981, the strongest pairwise interaction in the entire dataset. The clearest sign of this undervaluation is the high importance value given to cities when a settlement is the necessary input for a future city, the very thing so praised by the models. Settlements are versatile, the building block to cities and a great way to diversify your portfolio and occupy board space from your opponents. Their undervaluation stems from their value residing in some of the hardest areas for an algorithm to understand, such as seeing the board space and its strategic occupation and blocking, or recognizing how it is much easier to access all resource families through settlements, as well as the model attributing all the efficiency praise to cities while failing to understand that settlements are their building block. If my human pattern recognition had a veto on the models' findings, I would use it here.
+
+---
 
 **Ore Is King** — Whether due to its scarcity (only 3 hexagons compared to 4 for most other resources), its unmatched trade value, or its role as the primary ingredient for cities, ore dominates every resource analysis in this project. The beeswarm shows a clean monotonic relationship, as more ore drawn strongly predicts winning. But the most important signal is the blue tail: not drawing ore at all is the single most detrimental resource factor across the entire dataset. The model does not care nearly as much about how much ore you have as it cares about whether you have any at all. It rewards building 5 cities far less than it penalizes building none. Your ceiling in Catan is largely determined by your ore access, because without it, two of the game's highest-value actions, cities and dev cards, are structurally inaccessible.
 
@@ -1051,19 +1065,24 @@ Now, saying to build a city early is different than saying to prioritize tall pl
 **Longest Road > Largest Army, by a Clear and Consistent Margin** — this is arguably the most consistent finding in the entire project. At every single horizon examined, 50%, 75%, and game end, with all ensembles agreeing, and even in a controlled experiment isolating only the variables specific to each achievement, Longest Road consistently outranks Largest Army. The controlled road vs. army analysis produced the definition of a landslide. There was a legitimate concern that this finding could be an artifact of multicollinearity between knights and dev cards bought inflating army's apparent competition, so the controlled experiment was specifically run to rule that out. It did not close the gap. Part of this is accessibility: roads are a deterministic path built with common resources, while Largest Army requires buying dev cards, drawing knights specifically out of a 25-card deck, and playing at least three of them while only being able to play one per turn. But even controlling for this, at game end when both achievements are fully determined, Longest Road is the more predictive flag. A road-based strategy is more likely to end in a win than a knight-based one, and 40,413 games of data agree on it consistently.
 
 
-
-
-
-
+---
 
 
 **The Most Common Winning Cluster Is Also the Most Versatile One** — Cluster 3, characterized by wide expansion and Longest Road, is by far the most common winning composition across 40,413 games, and a key reason is its flexibility. Unlike Clusters 0 and 1, which are heavily dependent on a high ore pool and show near-zero values in other strengths, Cluster 3 draws on more common resources and does not require a dominant ore position to execute. More players can realistically access this strategy regardless of board configuration. But beyond accessibility, Cluster 3 also shows the most balanced resource profile, which the cluster resource analysis identifies as a signal of opportunistic pivoting rather than rigid execution. A player in Cluster 3 can transition toward Cluster 1 by pivoting to cities if ore becomes available mid-game, or absorb both volatile achievements to shift toward Cluster 2. Clusters 0 and 1, with their near-zero settlement and road strength, have essentially locked into a direction. The most common way to win Catan is also the most forgiving: a Longest Road backbone with enough strategic flexibility to take advantage of whatever the board and the other players present.
 
+---
+
 **Specific Resource Deficiency Matters More Than Resource Abundance** — Across the cluster resource analysis, one of the more counterintuitive results is how similar resource distributions are between clusters representing fundamentally different winning strategies. For every distribution correlated with a specific winning strategy there is one inversely correlated: Cluster 1, the tall and army-heavy cluster, has the biggest brick mean, more than both Longest Road clusters. Cluster 0, winning through development cards, has the lowest wool mean. These inversions reflect the zero-sum nature of Catan's board placement: if you occupy the high-probability ore hexagons, you are statistically blocked from the high-probability brick. Winners do not win because they monopolized a resource. They win because they smoothed out the board's natural scarcity through trading, port access, and opportunistic plays, arriving at multi-resource liquidity. The question is less about whether you have access to a resource and more about whether you are completely cut off from it. Abundance is nice, but a total deficiency is a strategic death sentence. The models quantify this clear example through ore's beeswarm, where not having ore at all produces the single largest negative SHAP tail in the entire resource analysis, far larger in magnitude than the positive tail from having a lot of it.
+
+---
 
 **Losers Overspend, Winners Convert** — One of the most powerful visualizations in the project shows that the behaviour feature family, containing no VP components, registers higher mean SHAP for losers than for winners. The model uses behavioural features most strongly to explain losing patterns: all the roads built without capturing the 2 VP flag, all the dev cards bought without achieving Largest Army, all the resources spent without translating into permanent VP structures. Losers are identifiable by their overinvestment in pursuits that did not pay off, and the efficiency gap between winners and losers is in how reliably those actions converted into victory points. This is also exactly what the stealable vs. unstealable VP split at the 75% model reveals: models heavily discount volatile achievements relative to permanent ones not because Longest Road or Largest Army are bad, but because chasing them without securing them first is one of the clearest patterns associated with losing.
 
+---
+
 **VP Dev Cards Are a High Variance, High Impact Path, Not the Median Route** — The beeswarm tells this story better than any table: `vp_dev_cards` has the widest spread of any feature in the analysis, with high values extending past +10 SHAP, further right than anything else in the chart. Most players hold 0 to 1 VP dev cards and it barely moves their prediction. But the players who stacked 3 or 4 of them won decisively, and with a force the model registers as the most extreme positive push in the dataset. In permutation importance the signal is lower because the feature is rarely the deciding factor across the full distribution of games, but the mean SHAP is elevated because when it does decide a game, it does so emphatically. The practical read is not to chase VP dev cards as a primary strategy but to recognize that if you happen to be drawing a lot of development cards for another reason (army, road building) and VP cards start appearing, you are sitting on one of the most powerful accelerators in the game. The worst version of this is buying development cards specifically hunting for VP cards, as the beeswarm also shows that high dev card purchase volume without the VP card payoff pushes strongly negative.
+
+---
 
 **A Winning Catan Game Converges on Resource Balance Regardless of Strategy** — The most striking result from the cluster resource analysis is not any individual resource distribution but the overall flatness across clusters. Despite clusters representing strategies as different as maximising cities and dev card VP versus building as wide as possible and securing both volatile achievements, the actual resource distributions at game end are not nearly as skewed as the strategic differences would suggest. This is the data's way of saying that winning is not about having a monopoly on a specific resource and more about multi-resource liquidity arriving at the right moments. A player who controls all the ore on the board and still loses did so because they could not access enough brick for early roads, or enough wool for the dev cards that would have tipped them over. Winners are generalists who specialize at the margins. They recognize when the cost of continuing in one direction becomes too high relative to its likely VP return, and they pivot. The flatness in the resource data is not an absence of pattern, it is the pattern. It is 40,413 games worth of players fighting back against the board's natural skewness and eventually arriving at similar resource states through completely different paths.
 
