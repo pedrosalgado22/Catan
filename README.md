@@ -1,6 +1,6 @@
 # What drives winning in Catan?
 
-An end-to-end data science project extracting, engineering, cleaning and modelling competitive patterns from 43,947 online Catan games, with the goal of understanding what drives winning the board game created in 1995, as well as attempting to predict game outcomes at different game horizons.
+An end-to-end data science project extracting, engineering, cleaning and modelling competitive patterns from 43,947 online Catan games, with the goal of understanding what drives winning in the board game created in 1995, as well as attempting to predict game outcomes at different game horizons.
 
 > **Scope:** This analysis targets **standard vanilla 4-player games with a 10 VP win condition** (the canonical competitive format). Expansions (Cities & Knights, Explorers & Pirates, etc) and games under different rules (different VP thresholds, player counts, bot players, gold tiles, friendly robber, non-standard karma or discard rules) were identified and excluded during cleaning.
 
@@ -16,7 +16,7 @@ An end-to-end data science project extracting, engineering, cleaning and modelli
 
 The project is structured around three interconnected goals:
 
-1. **General data exploration/visualization** — Understand the basic statistical patterns around winning. Since Catan is such a personal, subjective, and volatile game, a main focus of this project was placed on effective data visualization. There is no single recipe to win, and everyone's strategy is personal. This project recognizes that Catan is too unpredictable, personal and different game to game for a simple list of top features to be useful. Instead, the priority was on providing fun, easy to read visualizations that everyone can take and apply to their own strategies. At the end of the day, Catan is a board game whose fun comes from its always different landscape, and this project recognizes its place as such.
+1. **General data exploration/visualization** — Understand the basic statistical patterns around winning. As Catan is such a subjective and volatile game, a major focus of this project was placed on effective data visualization. There is no single recipe to win, and everyone's strategy will be different from game to game, whether from the constantly changing game board or the unpredictable decisions made by each player. Instead, the priority was on providing engaging, easy-to-read visualizations that everyone can take and apply to their own strategies. At the end of the day, Catan is a board game whose fun comes from its ever-changing landscape, and this project recognizes its place as such.
 2. **Win driver analysis** — Identify and quantify which game features are the main structural drivers of a win.
 3. **Predictive modelling** — Construct models that attempt to minimize the variance remaining at 50% and 75% of the game and sucessfully predict the winner.
 
@@ -56,7 +56,7 @@ Each game JSON contains: `playerUserStates` (anonymised player info), `playOrder
 
 ## Dataset
 
-Each row represents **one player in one game**. The final clean dataset contains **161,604 rows across 40,413 games** and **147 variables** per row.
+Each row represents **one player per game**. The final clean dataset contains **161,604 rows across 40,413 games** and **147 variables** per row.
 
 | | Before Cleaning | After Cleaning |
 |---|---|---|
@@ -75,20 +75,20 @@ The **Level** column indicates whether a variable is identical for all four play
 | 2 | `start_time` | Game start timestamp | Game |
 | 3 | `total_turns` | Total number of turns in the game | Game |
 | 4 | `game_duration_ms` | Game duration in milliseconds | Game |
-| 5 | `victory_points_to_win` | VP threshold to win (always 10 after cleaning) | Game |
-| 6 | `max_players` | Maximum players allowed in lobby (always 4 after cleaning) | Game |
+| 5 | `victory_points_to_win` | VP threshold to win | Game |
+| 6 | `max_players` | Maximum players allowed in lobby | Game |
 | 7 | `game_speed` | Game speed setting (int enum) | Game |
 | 8 | `bot_speed` | Bot action speed setting (int enum) | Game |
 | 9 | `game_type` | Game mode type (int enum) | Game |
 | 10 | `is_ranked` | Whether game affects ELO ranking (bool) | Game |
 | 11 | `is_discord` | Whether game was played via Discord (bool) | Game |
-| 12 | `friendly_robber` | Robber cannot target players with ≤2 VP (always False after cleaning) | Game |
-| 13 | `card_discard_limit` | Cards held before forced discard on 7 (always 7 after cleaning) | Game |
-| 14 | `karma_active` | Whether karma system is active (always True after cleaning) | Game |
+| 12 | `friendly_robber` | Robber cannot target players with ≤2 VP | Game |
+| 13 | `card_discard_limit` | Cards held before forced discard on 7 | Game |
+| 14 | `karma_active` | Whether karma system is active | Game |
 | 15 | `player_id` | Player color key from `endGameState` (1/2/3/5 etc.) | Player |
-| 16 | `player_color` | Color integer: 1=Blue, 2=Red, 3=Orange, 4=Brown, 5=White, 6=Green, 9=Cyan, 11=Purple | Player |
+| 16 | `player_color` | Color integer| Player |
 | 17 | `player_color_name` | Player color as string | Player |
-| 18 | `is_bot` | Whether player is a bot (always False after cleaning) | Player |
+| 18 | `is_bot` | Whether player is a bot | Player |
 | 19 | `database_icon` | Player avatar icon ID | Player |
 | 20 | `play_order_position` | Turn order position 1–4 (1=first) | Player |
 | 21 | `rank` | Final rank (1=winner, 4=last) | Player |
@@ -105,7 +105,7 @@ The **Level** column indicates whether a variable is identical for all four play
 | 32 | `successful_trades` | Player-to-player trades completed as proposer — excludes bank trades | Player |
 | 33 | `resource_income_blocked` | Times robber blocked resource income | Player |
 | 34 | `trade_loss` | Resources lost through trades | Player |
-| 35 | `gold_income` | Resources gained from gold tiles (always 0 after cleaning) | Player |
+| 35 | `gold_income` | Resources gained from gold tiles | Player |
 | 36 | `dev_card_loss` | Resources spent buying dev cards | Player |
 | 37 | `robbing_loss` | Resources lost to robber/knight | Player |
 | 38 | `rolling_loss` | Resources lost to 7 being rolled (discard) | Player |
@@ -163,11 +163,11 @@ The **Level** column indicates whether a variable is identical for all four play
 | 90 | `has_road_resources` | Has both lumber AND brick at start (bool) | Player |
 | 91 | `has_city_resources` | Has both ore AND grain at start (bool) | Player |
 | 92 | `vp_total` | settlements×1 + cities×2 + vp_cards×1 + army×2 + road×2 | Player |
-| 93 | `achieved_largest_army` | Player held Largest Army at game end (bool) — empirically identical to `vp_largest_army` in clean dataset | Player |
-| 94 | `achieved_longest_road` | Player held Longest Road at game end (bool) — empirically identical to `vp_longest_road` in clean dataset | Player |
+| 93 | `achieved_largest_army` | Player held Largest Army at game end (bool) | Player |
+| 94 | `achieved_longest_road` | Player held Longest Road at game end (bool) | Player |
 | 95 | `dev_card_efficiency` | `dev_cards_used / dev_cards_bought` (ratio 0–1) | Player |
 | 96 | `trade_success_rate` | `successful_trades / proposed_trades` (ratio 0–1) | Player |
-| 97 | `seven_ratio` | `dice_count_7 / total_dice_rolls` (robber roll frequency) — game-level because dice are shared | Game |
+| 97 | `seven_ratio` | `dice_count_7 / total_dice_rolls` (robber roll frequency)| Game |
 | 98 | `income_per_turn` | `total_resource_income / total_turns` | Player |
 | 99 | `vp_per_turn` | `vp_total / total_turns` (scoring pace) | Player |
 | 100 | `resources_per_city` | `rolling_income / (vp_cities + 1)`  | Player |
@@ -186,7 +186,7 @@ The **Level** column indicates whether a variable is identical for all four play
 | 113 | `player_grain_from_trades` | Grain from bank/port trades + Year of Plenty | Player |
 | 114 | `player_ore_from_trades` | Ore from bank/port trades + Year of Plenty | Player |
 | 115 | `player_lumber_from_trades` | Lumber from bank/port trades + Year of Plenty | Player |
-| 116 | `player_brick_total_from_bank` | Total brick from bank (dice + setup + trades + YoP). Verified: sum across all players per game equals `total_brick_drawn` in all games. | Player |
+| 116 | `player_brick_total_from_bank` | Total brick from bank (dice + setup + trades + YoP) | Player |
 | 117 | `player_wool_total_from_bank` | Total wool from bank | Player |
 | 118 | `player_grain_total_from_bank` | Total grain from bank | Player |
 | 119 | `player_ore_total_from_bank` | Total ore from bank | Player |
@@ -199,22 +199,22 @@ The **Level** column indicates whether a variable is identical for all four play
 | 126 | `has_largest_army_at_25pct` | Holds Largest Army at 25% (bool) | Player |
 | 127 | `dev_vps_at_25pct` | VP dev cards held at 25% | Player |
 | 128 | `vp_at_25pct` | VP at 25%: settlements+cities+LR+LA+dev_vps | Player |
-| 129 | `is_leading_at_25pct` | Highest VP at 25% (bool; if tie → both True) | Player |
+| 129 | `is_leading_at_25pct` | Highest VP at 25% | Player |
 | 130 | `settlements_at_50pct` | Active settlements at 50% | Player |
 | 131 | `cities_at_50pct` | Cities at 50% | Player |
 | 132 | `has_longest_road_at_50pct` | Holds Longest Road at 50% (bool) | Player |
 | 133 | `has_largest_army_at_50pct` | Holds Largest Army at 50% (bool) | Player |
 | 134 | `dev_vps_at_50pct` | VP dev cards held at 50% | Player |
 | 135 | `vp_at_50pct` | VP at 50%: settlements+cities+LR+LA+dev_vps | Player |
-| 136 | `is_leading_at_50pct` | Highest VP at 50% (bool; if tie → both True) | Player |
+| 136 | `is_leading_at_50pct` | Highest VP at 50% | Player |
 | 137 | `settlements_at_75pct` | Active settlements at 75% | Player |
 | 138 | `cities_at_75pct` | Cities at 75% | Player |
 | 139 | `has_longest_road_at_75pct` | Holds Longest Road at 75% (bool) | Player |
 | 140 | `has_largest_army_at_75pct` | Holds Largest Army at 75% (bool) | Player |
 | 141 | `dev_vps_at_75pct` | VP dev cards held at 75% | Player |
 | 142 | `vp_at_75pct` | VP at 75%: settlements+cities+LR+LA+dev_vps | Player |
-| 143 | `is_leading_at_75pct` | Highest VP at 75% (bool; if tie → both True) | Player |
-| 144 | `port_accesses_total` | Number of distinct ports accessed by player (0–9) | Player |
+| 143 | `is_leading_at_75pct` | Highest VP at 75% | Player |
+| 144 | `port_accesses_total` | Number of distinct ports accessed by player | Player |
 | 145 | `first_port_access_turn` | Turn when first port access was established (−1 if never) | Player |
 | 146 | `has_port_access_at_50` | Player had established port access by the 50% mark (bool) | Player |
 | 147 | `first_to_city_at_50` | First player to build a city and did so by the 50% mark (bool) | Player |
@@ -222,9 +222,9 @@ The **Level** column indicates whether a variable is identical for all four play
 
 ### Notes on specific variables:
 
-1. `has_largest_army_at_25pct` and `has_longest_road_at_25pct` are technically player-level but are empirically near-zero variance (0.000023 and 0.000348 respectively) across the full clean dataset, as no player claims either achievement by the 25% mark in virtually any game. 
+1. `has_largest_army_at_25pct` and `has_longest_road_at_25pct` are technically player-level but register near-zero variance (0.000023 and 0.000348 respectively) across the full clean dataset, as no player claims either achievement by the 25% mark in virtually any game. 
 
-2. `achieved_largest_army` and `achieved_longest_road` were engineered as "ever held at any point" flags but validated on the full dataset: 0 cases of achieved=1 and vp=0 for either. In the clean dataset these are functionally end-game holder flags, not ever-held flags.
+2. `achieved_largest_army` and `achieved_longest_road` were originally engineered to be "ever held at any point" flags but after validating on the full dataset there are 0 cases of achieved=1 and vp=0 for either. In the clean dataset these are functionally end-game holder flags, not ever-held flags.
 
 3. Several variables are constant across the entire dataset after cleaning: `victory_points_to_win` always 10, `max_players` always 4, `friendly_robber` always False, `karma_active` always True, `card_discard_limit` always 7, `is_bot` always False, `gold_income` always 0.
 
@@ -232,21 +232,21 @@ The **Level** column indicates whether a variable is identical for all four play
 
 5. **Starting position pip scores** follow standard Catan probabilities (6/8 = 5 pips, 5/9 = 4, 4/10 = 3, 3/11 = 2, 2/12 = 1, 7 = 0). Corner adjacency geometry uses (x, y, z): z=0 adjacent to (x,y), (x+1,y), (x,y+1); z=1 adjacent to (x,y), (x−1,y+1), (x,y+1). Individual pip scores per settlement computed separately and merged back.
 
-6. **Snapshot computation** fires at `completedTurns ≥ floor(totalTurns × pct)` via full event log replay. Longest Road: ≥5 roads required, first-claimer-retains-on-tie, validated vs end-game. Largest Army: ≥3 knights AND strictly more than all other players, first-claimer-retains-on-tie, validated 100% vs end-game. VP dev cards tracked via `victoryPointsState` key "2" — server-side count as cards are bought not when revealed; monotonically non-decreasing; validated 100%. In the board game, these cards might not be revealed when obtained. However, they were counted as a victory point the moment obtained by the player in this analysis.
+6. **Snapshot computation** fires at `completedTurns ≥ floor(totalTurns × pct)` via full event log replay. Longest Road: ≥5 roads required, first-claimer-retains-on-tie, validated vs end-game. Largest Army: ≥3 knights AND strictly more than all other players, first-claimer-retains-on-tie, validated 100% vs end-game. VP dev cards tracked via `victoryPointsState` key "2", monotonically non-decreasing; validated 100%. In the board game, these cards might not be revealed when obtained. However, they were counted as a victory point the moment obtained by the player in this analysis.
 
-7. **Port access** sourced from `portEdgeStates` in `initialState.mapState`. 9 ports per game: 4× generic 3:1, one each of brick/grain/ore/lumber/wool 2:1. Port edges mapped to 2 endpoint corners via `edge_to_corners` — adjacency rules derived empirically from 895 setup pairs with 0 errors. 1,188/1,188 port edges validated.
+7. **Port access** sourced from `portEdgeStates` in `initialState.mapState`. 9 ports per game: 4× generic 3:1, one each of brick/grain/ore/lumber/wool 2:1. Port edges mapped to 2 endpoint corners via `edge_to_corners`, adjacency rules derived empirically from 895 setup pairs with 0 errors. 1,188/1,188 port edges validated.
 
 ### Data Quirks and limitations
 
-1. **`rolling_income` inconsistency:** 88% of players: diff = +3 vs `player_X_drawn`; 12%: diff = 0. In some games the starting resources before the first dice roll were counted as `rolling_income` while in others they were not. That explains the +3 difference (the 3 starting cards). Server/game-version difference, not a code bug.
+1. **`rolling_income` inconsistency:** 88% of players: difference = +3 vs 12%: difference = 0 in `player_X_drawn`. In some games the starting resources before the first dice roll were counted as `rolling_income` while in others they were not. That explains the +3 difference (the 3 starting cards). Server/game-version difference, not a code bug.
 
 2. **`player_X_drawn` naming:** Only covers dice production + starting resources (type 47 events). Gap with `total_X_drawn` explained by type 116 + type 21 events.
 
-3. **Dev card enum 10:** Never appears — only enum 11 is used for knights. Likely to be related to non-vanilla versions, harmless.
+3. **Dev card enum 10:** Never appears as only enum 11 is used for knights. Likely to be related to non-vanilla versions, harmless.
 
 4. **Dev card label swap:** Enums 12 and 13 were mislabelled in source, as the standard deck has 5 VP cards and 2 monopoly cards but raw counts were reversed in the original metadata description; Column names swapped to correct.
 
-5. **Incomplete Metadata:** The lack of information regarding not only type events but specifically the difference in version being played and/or expansion used made the extraction and cohesion validations harder than originally believed. Not only are these informations not originally present but the variable `game_type` does not do a good job with the clear border between different games. For example, the remaining games ( which adhere to all vanilla rules) have 4 different `game_type` values: 6,5,3,8. Not only that, but the majority of games deemed uncoherent for the current objetive and dropped also belonged to these `game_type`. The lack of clarity for vanilla games vs others made the process more tedious than originally considered.
+5. **Incomplete Metadata:** The lack of information regarding not only type events but specifically the difference in version being played and/or expansion used made the extraction and cohesion validations harder than originally expected. Not only are these informations not present in the original dataset but the variable `game_type` does not do a good job establishing a clear border between different games. For example, the remaining games ( which adhere to all vanilla rules) have 4 different `game_type` values: 6,5,3,8. Not only that, but the majority of games deemed uncoherent for the current objetive and dropped also belonged to these `game_type`. The lack of clarity for vanilla games vs others made the process more complicated than originally considered.
 
 
 ## Methodology
@@ -265,7 +265,7 @@ The extraction pipeline parses every game JSON and produces one row per player p
 
 **`get_starting_settlements`**, **`get_adjacent_tiles`**, and **`get_starting_position_features`** locate the first two settlements per player, compute pip score via hex corner adjacency geometry, count unique resource access, and set per-resource and combination access flags.
 
-**`extract_new_features`** tracks each resource independently across three event streams — type 47 (dice/setup production), type 116 (bank/port trades), type 21 (Year of Plenty) — and records first-to achievement flags from type 66 events.
+**`extract_new_features`** tracks each resource independently across three event streams and records first-to achievement flags from type 66 events.
 
 **`extract_snapshots`** replays the full event log computing board state at 25%, 50%, and 75% of total turns.
 
@@ -282,9 +282,9 @@ Per-player engineered features (dev card efficiency, trade success rate, seven r
 
 ### Stage 3 — Data Cleaning & Validation (`parquetcleaning.ipynb`)
 
-**66 distinct coherence checks** spanning across data quality and missingness, resource income tracking, VP progression and snapshot monotonicity, achievement validity, building constraints, dev card constraints, income breakdown identity, game completion and winner consistency, game settings consistency, starting position validity, VP snapshot reconstruction at all three horizons, gameplay boundary constraints, data label validation (where the monopoly/VP label swap was caught and corrected), and feature engineering validity.
+**65+ distinct coherence checks** spanning across missing values, resource income tracking, VP progression and snapshot monotonicity, achievement validity, building constraints, dev card constraints, income breakdown identity, game completion and winner consistency, game settings consistency, starting position validity, VP snapshot reconstruction at all three horizons, gameplay boundary constraints, data label validation (where the monopoly/VP label swap was caught and corrected), and feature engineering validity.
 
-The dataset contained no missing values for coherent games. Regarding statistical treatments such as outlier or skewness corrections, the predictive variables across the three models are mainly comprised of discrete distributions, so no additional treatments beyond cohesion checks were applied. Since tree-based models were chosen, which split on rank order rather than magnitude, and SHAP results displayed no concerning signs, the original strategy was maintained.
+The dataset contained no missing values for coherent games. Regarding statistical treatments such as outlier or skewness corrections, the predictive variables across the three models are mainly comprised of discrete distributions with small scales, and as such no additional treatments beyond cohesion checks were applied.
 
 
 Some features like `has_port_access_at_50` and `first_to_city_at_50` were engineered during cleaning.
@@ -294,7 +294,7 @@ Some features like `has_port_access_at_50` and `first_to_city_at_50` were engine
 
 | Check | Result |
 |---|---|
-| Building identity: `events_settlements_built == vp_settlements + events_cities_built` | ✓ |
+| `events_settlements_built == vp_settlements + events_cities_built` | ✓ |
 | `successful_trades == events_player_trades` | ✓ |
 | `player_X_total_from_bank` sum == `total_X_drawn` per game (all 5 resources) | ✓ |
 | Snapshot Longest Road vs. end-game | ✓ |
@@ -319,7 +319,7 @@ Some features like `has_port_access_at_50` and `first_to_city_at_50` were engine
 
 The class imbalance is structural, with always one and ONLY one winner per `game_id`. A model predicting every player as a loser achieves ~75% row-level accuracy with zero useful information.
 
-**Thus, the metric used throughout this project is game-level accuracy.** For every `game_id`, the model is forced to make exactly one and only one winner prediction: it assigns a predicted probability of winning to each of the four players, then picks the highest as its prediction. A custom `strict_game_top1_scorer` implements this and is passed directly into all `RandomizedSearchCV` and `cross_val_score` calls. The models are tuned and evaluated against this metric, not row-level accuracy.
+**Thus, the metric used throughout this project is game-level accuracy.** For every `game_id`, the model is forced to make exactly one and only one winner prediction: it assigns a predicted probability of winning to each of the four players, then picks the highest as its final prediction. A custom `strict_game_top1_scorer` implements this and is passed directly into all `RandomizedSearchCV` and `cross_val_score` calls. The models are tuned and evaluated against this metric, not row-level accuracy.
 
 The models' goal is to consistently place the true winner at the top of the probability ordering within each group of four players. Row-level precision, recall, and F1 are computed separately for diagnostics purposes.
 
@@ -332,24 +332,24 @@ The models' goal is to consistently place the true winner at the top of the prob
 
 
 
-Obviously, comparing game-level accuracy at a snapshot point versus at the end of the game is akin to comparing apples and oranges. The models do not share the same purpose nor do they have access to anywhere near the same information. It must also be noted that despite the **end-game model** obviously accessing end-game information, the variables retained do not leak any direct VP count (see `catan_101_model.ipynb`).
+Comparing game-level accuracy at a snapshot point versus at the end of the game is akin to comparing apples and oranges. The models do not share the same purpose nor do they have access to anywhere near the same data. It must also be noted that despite the **end-game model** obviously accessing end-game information, the variables retained do not leak any direct VP count (see `catan_101_model.ipynb`).
 
 However, the difference in results serves to highlight a major limitation of this project. As the main goal was always to understand the key drivers of winning in Catan (with the predictive algorithms idea emerging during extraction to add even more insight into those drivers) the extraction pipeline was built primarily as a tool to extract end-game variables, with very little information captured regarding the game state at the snapshot points.
 
-As the **mid-point algorithms** were built, it became evident that they were nowhere close to the full predictive power of a purpose-built algorithm for this task, and that there was no way to meaningfully improve them without more data (see models below). Any iteration of this project attempting to build the most powerful predictive models at the **50% and 75% turn marks** should, at the very least, have access to the same version of features relative to their respective turn marks as the **end-game model** had. That is the major limitation of this project. A **data availability limitation, not a conceptual limitation of snapshot modelling**
+As the **mid-point algorithms** were built, it became evident that they were nowhere close to the full predictive power of a purpose-built algorithm for this task, and that there was no way to meaningfully improve them without more data (see models below). Any iteration of this project attempting to build the most powerful predictive models at the **50% and 75% turn marks** should, at the very least, have access to the same version of features relative to their respective turn marks as the **end-game model** had. That is the major limitation of this project, a **data availability limitation**.
 
-A future improvement would primarily involve extracting the same data currently available at game end for the 50% and 75% counterparts. This will be a considerably more complicated challenge, as many of the features present in the original, unprocessed dataset (from which a portion of this one was derived) are exclusively end-game features, with all snapshot features requiring significantly more extraction effort.
+A future improvement would primarily involve extracting the same data currently available at game end for the 50% and 75% counterparts. This will be a considerably more complicated challenge, as many of the features present in the original, unprocessed dataset (from which a portion of this one was derived) are exclusively end-game features, with all snapshot features requiring significantly more extraction processing.
 
-> As such, all snapshot models should be viewed within their limitations: ineffective, far from their true predictive capacity, adding only minor inputs into the question of what drives winning in Catan.
+> As such, all snapshot models (50%, 75%) should be viewed within their limitations: ineffective, far from their true predictive capacity and built with the primary goal to aid in the research on what factors drive winning in Catan.
 
 ---
 
 ## 50% Model (`catan_50model.ipynb`)
 
 
-Catan is a game of heavy variance where every single resource earned is dictated by dice rolls, which by themselves have significant variance throughout the game: it is practically tradition to play a game where a number with a high pip just refuses to be rolled for a large portion of the turns, leaving players with the impression that somehow a 4 is more valuable than a 9 (and the certainty that this will hold as such for the remainder of the game). Not only that, but the first-place player throughout the game is almost always going to be (successfully) targeted by other players, whether by using the robber on them, targeting their volatile achievements (roads, army), or imposing trade embargos. Thus, predicting a game of Catan at different snapshots will always be a complicated task, where the goal is defined as reducing variance as much as possible in a game built by it.
+Catan is a game with heavy variance where every single resource earned is dictated by dice rolls, which alone will have unpredictable patterns throughout the game: it is practically tradition to play a game where a number with a high pip just refuses to be rolled for a large portion of the turns, leaving players with the impression that somehow a 4 is more valuable than a 9 (and the certainty that this will hold as such for the remainder of the game). Not only that, but the first-place player throughout the game is almost always going to be (successfully) targeted by other players, whether by using the robber, targeting their volatile achievements (roads, army), or imposing trade embargos. Thus, predicting a game of Catan at different snapshots will always be an uphill task, where the goal is defined by reducing variance as much as possible in a game built by it.
 
-The graph below is a clear example of that, where the leader at the 50% mark (defined as the first to reach the maximum VP recorded at the time) only wins 34.04% of the time. Even when enlarging the possibility to ties (meaning that if all 4 players were tied for Victory Points, that still would count as the leader winning), they still only win 58.21% of the time.
+The graph below is a clear example of that, where the leader at the 50% mark (defined as the first to reach the maximum VP recorded at the time) only wins 34.04% of the time. Even when enlarging the possibility to ties (meaning that if all 4 players were tied for Victory Points, that still would count towards the leader winning), they still only win 58.21% of the time.
 
 ---
 
@@ -368,9 +368,9 @@ Therefore, any baseline for the model should take into account the obvious predi
 | Any tied max-VP player at 50% wins | 58.21% * |
 
 
-The 58.21% figure is an obviously misleading benchmark, as it counts any tied leader winning as correct. Unfortunately, the model does not have the same privilege, as it is only allowed one winner per `game_id`. Therefore, we can probably pinpoint some realistic accuracy marks for our model to rest between 34% and 58%, where 34% would be the model's success rate if it relied solely on its main predictor (minimum baseline) and 58% would be the model's game-level accuracy if it achieved 100% accuracy when deciphering ties at the half-game mark.
+The 58.21% figure is an obviously misleading benchmark, as it counts any tied leader winning as correct. Unfortunately, the model does not have the same privilege, as it is only allowed one prediction per `game_id`. Therefore, we can probably pinpoint some realistic accuracy marks for our model to rest between 34% and 58%, where 34% would be the model's success rate if it relied solely on its main predictor (minimum baseline) and 58% would be the model's game-level accuracy if it achieved 100% accuracy when deciphering ties at the half-game mark.
 
-The working feature set was reduced from 147 to 40 columns, maintaining core identifiers, starting position features, 25% and 50% snapshots, and key engineered features including port access and first-to-city flags. The dataset was separated in train and test subsets using `GroupShuffleSplit` (80/20), separating by `game_id`, with some exploratory data analysis and data preprocessing done before modelling.
+The working feature set was reduced from 147 to 40 columns, maintaining core identifiers, starting position features, 25% and 50% snapshots and key engineered features including port access and first-to-city flags. The dataset was separated in train and test subsets using `GroupShuffleSplit` (80/20), separating by `game_id`, with some exploratory data analysis and data preprocessing done before modelling.
 
 
 ### Data Transformation — 50% Model
@@ -436,13 +436,13 @@ Looking at the cumulative correctiveness:
 
 ---
 
-The confusion matrices for the main models show what was discussed early on in the introduction. At the 50% mark, the models are practically forced to pick a winner, displaying near-zero recall at the row level. Once again, this metric is not exactly important for this specific scenario, but it shows the amount of uncertainty and lack of information available for these models to confidently select winners, stemming from both the amount of variance and uncertainty left at the halfway point of a Catan game as well as the lack of enough data to reduce that same variance as much as possible. Basically, it displays what we already suspected earlier: Catan is an extremely hard game to predict at the halfway mark, and this amount of data is not enough to do it confidently.
+The confusion matrices for the main models show what was discussed early on in the introduction. At the 50% mark, the models are practically forced to pick a winner, displaying near-zero recall at the row level. Once again, this metric is not exactly important for this specific scenario, but it shows the amount of uncertainty and lack of information available for these models to confidently select winners, stemming from both the amount of variance and uncertainty left at the halfway point of a Catan game as well as the lack of enough data to reduce that same deviation as much as possible. Basically, it displays what we suspected earlier: Catan is an extremely hard game to predict at the halfway mark, and this amount of data is not enough to do it confidently.
 
 
 
 ### The Feature Ceiling — 50% Model
 
-All four families, different ensembles with multiple combinations, calibration, stacking, and AI-assisted improvements such as feature engineering and OOF all converged at 39–40%. It did not matter the tools tried, features engineered, or data treatment strategies — all results hit the same wall. The model hit a **structural data ceiling**. The 100% model SHAP analysis would later confirm exactly why: the variables that predict winning the most are simply not available at the 50% snapshot.
+All four families, different ensembles with multiple combinations, calibration, stacking, and AI-assisted improvements such as feature engineering and OOF all converged at 39–40%. It did not matter the tools used, features engineered, or data treatment strategies — all results hit the same wall. The model hit a **structural data ceiling**. The 100% model SHAP analysis would later confirm exactly why: the variables that predict winning the most are simply not available at the 50% snapshot.
 
 ---
 
@@ -462,7 +462,7 @@ One advantage of the lesser amount of data points available at the snapshot mark
 
 Built-in importance places `is_leading_at_50pct` at 0.47, nearly 5x the second feature, visually dominating the chart. In permutation importance, however, it drops to 4th or 5th. XGBoost built-in importance overweights binary flags that the tree uses as early high-level splits. The model uses the leading flag to divide the population early, but that does not mean it carries the most actual information. Permutation importance, measuring the real accuracy drop when the feature is removed, is the honest metric. `is_leading_at_50pct` matters, but as a summary of the real signals underneath it.
 
-Despite similar values for feature importance, longest road holder showed almost twice as much permutation importance than army holder, one of the most interesting findings here, with all ensembles agreeing that road holder is on average 2x as important for game-level accuracy. This is not a complete truth, as roads are easier to capture early on. However, neither seem to hold that much weight, mainly when considering the 2 victory points given, which will comprise a large portion of their VP pool early on.
+Despite similar values for feature importance, longest road holder showed almost twice as much permutation importance than army holder, one of the most interesting findings here, with all ensembles agreeing that road holder is on average 2x as important for game-level accuracy. This is not a complete truth, as roads are easier to capture early on.
 
 Cities are, without surprise, the leading important aspect, topping permutation importance and being the top feature after the VP-tied ones on built-in importance. The models attribute vast importance to the first city builder, meaning not only are cities important for winning but the sooner you build them the better positioned you are. More than just 2x the VP, the main reason for such importance early on is that cities in Catan multiply the amount of resources for a specific dice roll. A player who urbanises early sets the pace of the game and compounds their resources earlier than anyone else. This compounding resource accumulation is deemed by the models as one of the main predictors, beyond the 2 victory points that come with it. Thus, although such findings are to be expected, the models place a significant amount of importance on early city building when compared to any other game facet.
 
@@ -476,7 +476,7 @@ Settlements at 50% are a signal of what you have not done. Given that settlement
 
 ---
 
-One interesting fact in line with everything so far: the maximum permutation accuracy drop here is 0.044 (4.4 pp). At the 100% model, there are 5 predictors alone with bigger permutation drops. That comparison summarises the entire 50% model limitation in one number. Every feature available at the halfway snapshot is a shadow of the actual behavioural variables that drive winning. You can see the board, but you cannot see how much a player has spent, how many roads they have built over the full game, or how efficiently they have deployed their dev cards.
+One interesting fact in line with everything so far: the maximum permutation accuracy drop here is 0.044 (4.4 pp). At the 100% model, there are a lot more variables with bigger permutation drops. That comparison summarises the entire 50% model limitation in one number. Every feature available at the halfway snapshot is a shadow of the actual behavioural variables that drive winning. You can see the board, but you cannot see how much a player has spent, how many roads they have built over the full game, or how efficiently they have deployed their dev cards.
 
 ---
 
@@ -487,7 +487,7 @@ One interesting fact in line with everything so far: the maximum permutation acc
 
 ## 75% Model (`catan_75model.ipynb`)
 
-The 75% model is a direct re-run of the 50% model framework adjusted to a new time horizon, with the same model families, same evaluation methodology, same game-level accuracy metric. The key differences are the feature set, which now also uses the 75% snapshot information and a more advanced set of engineered features more meaningful at this later game stage. The notebook structure is intentionally parallel and with the purpose of finding new patterns and information that change substantially from `catan_50model.ipynb`, serving as a continuation of the latter.
+The 75% model is a direct re-run of the 50% model framework adjusted to a new time horizon, with the same model families, same evaluation methodology and same game-level accuracy metric. The key differences is the feature set, which now also uses the 75% snapshot information and a more complete set of engineered features more meaningful at this later game stage. The notebook structure is intentionally parallel and with the purpose of finding new patterns and information that change substantially from `catan_50model.ipynb`, serving as a continuation of the latter.
 
 ### Baselines — 75% Model
 
@@ -648,7 +648,8 @@ Still, before the deep dive into the SHAP analysis to figure out which variables
 
 ### Feature Selection — 100% Model
 
-All 147 starting features were originally considered, as well as the same feature engineering class from the 75_model. From the original 147, everything that allowed models to track Victory Points at the end of the game was dropped, directly or indirectly, before the predictive model. This included features such as direct VP counts, final cities, settlements, and achievement tallies that allowed the model to reconstruct VP count, as well as any derived or engineered feature that used one of the original direct VP leakage sources. Although preventing end game leakage in an end game set is paradoxical, the goal here was to run the previous features used in the 75_model along with the game information features that the model had no access to in midpoint terms, to understand just how much information these are able to add to a predictive model (and how big the loss was in not having their snapshot counterparts). These end game statistics with no direct VP leakage include variables such as `rolling_income`, `rolling_loss`, `trade_income`, `trade_loss`, `dev_card_income`, `dev_card_loss`, `robbing_income`, `robbing_loss`, `total_resource_income`, `total_resource_loss`, `total_resource_score`, `income_per_turn`, `income_rank_in_game` (see `catan_100model.ipynb` for more information).
+All 147 starting features were originally considered, as well as the same feature engineering class from the 75_model. From the original 147, everything that allowed models to track Victory Points at the end of the game was dropped, directly or indirectly, before the predictive model. This included features such as direct VP counts, final cities, settlements, and achievement tallies that allowed the model to reconstruct VP count, as well as any derived or engineered feature that used one of the original direct VP leakage sources. Although preventing end game leakage in an end game set is paradoxical, the goal here was to run the previous features used in the 75_model along with the game information features that the model had no access to in midpoint terms, to understand just how much information these are able to add to a predictive model (and how big the loss was in not having their snapshot counterparts). These end game statistics with no direct VP leakage include variables such as `rolling_income`, `rolling_loss`, `trade_income`, `trade_loss`, `dev_card_income`, `dev_card_loss`, `robbing_income`, `robbing_loss`, `total_resource_income`, `total_resource_loss`, `total_resource_score`, `income_per_turn`, `income_rank_in_game`.
+*(see `catan_100model.ipynb` for more information).*
 
 
 ### Models & Tuning — 100% Model
@@ -676,7 +677,7 @@ Best result: **88.96%** (XGBoost - Test), a massive improvement in performance o
 
 
 
-This algorithm has absolutely no practical value, as there is no real life situation where it is necessary to predict a Catan game with 50 and 75% status as well as access to end game secondary statistics but no direct read into the final VP tally, but it was meant to display how much untapped potential there could be in the 50 and 75 models and how a revamp of those algorithms could be much more accurate with access to a lot more midterm secondary statistics.
+This algorithm has absolutely no practical value, as there is no real life situation where it is necessary to predict a Catan game with 50 and 75% status as well as access to end game secondary statistics but no direct read into the final VP tally, but it was meant to display the untapped potential there could be in the 50 and 75 models and how a revamp of those algorithms could be much more accurate with access to midterm secondary statistics.
 
 ---
 
@@ -750,7 +751,7 @@ The remaining correlated pairs were kept because they represent conceptually dis
 
 **Dilution factor diagnostic:**
 
-A dilution factor diagnostic was run to verify the remaining correlations were not distorting importance. The dilution factor measures how much SHAP credit is being split across a group of related features. Values near 1.0 indicate clean signal, values above 3.0 would indicate significant splitting. Every group came back at a maximum of 1.8x, indicating a cleaner, more multicollinearity-free dataset for analysis.
+A dilution factor diagnostic was ran to verify the remaining correlations were not distorting importance. The dilution factor measures how much SHAP credit is being split across a group of related features. Values near 1.0 indicate clean signal, values above 3.0 would indicate significant splitting. Every group came back at a maximum of 1.8x, indicating a cleaner, more multicollinearity-free dataset for analysis.
 
 
 ## SHAP Takeaways — 100% Model
@@ -763,7 +764,7 @@ A dilution factor diagnostic was run to verify the remaining correlations were n
 
 
 
-1. Cities, as always, absolutely dominate every analysis they are a part of. It is not even close. They are valued to the point that the model believes how soon you build your first city matters more than things like your income rank or how many roads you build and knights you play COMBINED.
+1. Cities, as always, absolutely dominate every analysis they are a part of. It is not even close. They are valued to the point that the model believes how soon you build your first city matters more than things like your income rank or how many roads you build and knights you play combined.
 
 2. For the first time, army exceeds road importance at any level, although it is a close call (3.21 vs 3.05).
 
@@ -803,7 +804,7 @@ A dilution factor diagnostic was run to verify the remaining correlations were n
 
 1. Cities have a clean and monotonic relation. More cities push the prediction towards winning, fewer cities push you towards losing, a clear and unambiguous read that is consistent with the overwhelming dominance of cities in the analysis. For further context, first city turn displays a similar pattern on a smaller scale. The sooner you start your urbanization the better, with no in betweens.
 
-2. `vp_dev_cards` has the widest spread of any feature, with high values extending past +10 SHAP, further right than anything else in the chart. This means VP dev cards are a high variance, high impact component. The mean SHAP is elevated because those decisive wins are very large in magnitude even if they are not the most common path. In permutation importance the signal is lower because the feature is rarely the deciding factor across games. The best possible read to make from these is, if used right, they are incredible tools to win, but that is rarely the case.
+2. `vp_dev_cards` has the widest spread of any feature, with high values extending past +10 SHAP, further right than anything else in the chart. This means VP dev cards are a high variance, high impact component. The mean SHAP is elevated because those decisive wins are very large in magnitude even if they are not the most common path. In permutation importance the signal is lower because the feature is rarely the deciding factor across games. The best possible read to make from these is, if used right (or with luck), they are incredible tools to win, but that is rarely the case.
 
 3. Road beats army, once again.
 
@@ -825,7 +826,7 @@ A dilution factor diagnostic was run to verify the remaining correlations were n
 
 ----
 
-1. The "behaviour" family, with no VP components, ranks higher for losers than winners, with losers showing a higher behavioural SHAP magnitude than winners as they never translated into VP components. This is essentially all the sunken cost absorbed by losers that and how much higher it tends to be compared to winners. All the roads built without capturing the 2 VP flag, all the development cards bought without achieving the largest army or getting lucky enough to score a victory point. This visualization is one of the most powerful in displaying the issues with overinvestment in Catan.
+1. The "behaviour" family, with no VP components, ranks higher for losers than winners, with losers showing a higher behavioural SHAP magnitude than winners as they never translated that into VP components. This is essentially all the sunken cost absorbed by losers that and how much higher it tends to be compared to winners. All the roads built without capturing the 2 VP flag, all the development cards bought without achieving the largest army or getting lucky enough to score a victory point. This visualization is a powerful one in displaying the issues with overinvestment in Catan.
 
 ---
 
@@ -834,7 +835,7 @@ A dilution factor diagnostic was run to verify the remaining correlations were n
 
 1. This visualization is not the easiest to read, but the numbers underneath show some interesting findings, as both `events_first_city_turn` and `resources_used` appear in 4 of the 20 highest interactions.
 
-    a. For `resources_used`, despite its interactions being obvious with other pairs, it displays the cost of achieving something and how this variable interacts with VP scores. Getting Longest Road with 6 roads is different than getting it with 12. This interaction with all Victory Points marks is a sort of efficiency metric for the model, registering how every player's achievements interact with how many resources were used in their pursuit.
+    a. For `resources_used`, despite its interactions being obvious with other pairs, it displays the cost of achieving something and how this variable interacts with VP scores. Getting Longest Road with 6 roads is different than getting it with 12. This interaction with all Victory Points marks is a sort of efficiency metric for the model, registering how every player's achievements interact with how many resources were used in their pursuit and that the models account for that mean efficiency associated to components when attributing them importance.
 
     b. As for `events_first_city_turn`, the fact that it interacts so heavily with all components is fascinating. At every point, the model flags just how important it is to urbanize as early as possible. Building cities earlier allows for quicker compounding income which will later fund other areas of the game. Some of these discoveries will be discussed later, but learning just how much value algorithms place in urbanizing as early as possible has been one of the major findings so far.
 
@@ -849,7 +850,7 @@ A dilution factor diagnostic was run to verify the remaining correlations were n
 
  ### Which resource is the most valuable?
 
-A common debate amongst Catan players is which resource is the most valuable, with generally very little consensus being achieved. As such, I ran an importance analysis similar to the one above but controlled to resource based variables only:
+A common debate amongst Catan players is which resource is the most valuable, with generally very little consensus being achieved. As such, an importance analysis similar to the one above was ran but controlled to resource based variables only:
 
 
 
@@ -862,11 +863,11 @@ A common debate amongst Catan players is which resource is the most valuable, wi
 
 
 
-1. Ore is far and away the most valued resource by the model, which makes sense, as it attributed similar results to the resource most needed for cities, with all ore variants of the resource features leading their respective area in importance. Still, the difference is astonishing, with the beeswarm once again showing a clean, monotonic relation. Specifically, the giant blue tail means that despite having a lot of ore being a positive advantage, not drawing ore at all is the single most detrimental factor to a player's performance when it comes to resources.
+1. Ore is far and away the most valued resource by the model, which makes sense, as it attributed similar results to the resource most needed for cities as it did for cities themselves, with all ore variants of the resource features leading their respective area in importance. Still, the difference is astonishing, with the beeswarm once again showing a clean, monotonic relation. Specifically, the giant blue tail means that despite having a lot of ore being a positive advantage, not drawing ore at all is the single most detrimental factor to a player's performance when it comes to resources.
 
-2. One thing that caught my eye immediately with suspicion was just how much the SHAP models valued brick and wool, right below ore (although at different scales). This was very suspicious to me, as it did not correlate to my experience. And as soon as I saw the beeswarm, everything made sense. The model does give them a lot of importance, a lot of negative importance. The beeswarm practically shows a negative correlation to brick drawn and a more ambiguous, still negative importance to wool. This is the model's polite version of saying that a player whose hand is commonly filled by these two resources should wait for the next game. (However, the models do like a brick start, probably due to the early doors it unlocks as well as trade requests. A practically inverse beeswarm for the start when compared to its drawing in the full game.)
+2. One thing that caught my eye immediately with suspicion was just how much the SHAP models valued brick and wool, right below ore (although at different scales). This was very suspicious, as it did not correlate to my experience. And as soon as I saw the beeswarm, everything made sense. The model does give them a lot of importance, a lot of negative importance. The beeswarm practically shows a negative correlation to brick drawn and a more ambiguous, still negative importance to wool. This is the model's polite version of saying that a player whose hand is commonly filled by these two resources should wait for the next game. (However, the models do like a brick start, probably due to the early doors it unlocks when expanding and occupying board space. A practically inverse beeswarm for the start when compared to its drawing in the full game.)
 
-3. Grain and lumber have more ambiguous beeswarms, sitting between the ore fascination and the brick disgust felt by the algorithms when it comes to resources. However, grain's left tail is worryingly long and blue, displaying that a lot of grain might actually be detrimental to a game. Basically, you need grain in moderation, since almost every path requires some of it but you cannot do anything with 6 wheats in your hand that does not require an exorbitant amount of other resources.
+3. Grain and lumber have more ambiguous beeswarms, sitting between the ore fascination and the brick disgust felt by the algorithms when it comes to resources. However, grain's left tail is worryingly long and blue, displaying that a lot of grain might actually be detrimental to a game, which again, does not particularly correlate to my experience. The best read for these ambiguous resources is that you need grain in moderation, since almost every path requires some of it, but you cannot do anything with 6 wheats in your hand that does not require an exorbitant amount of other resources.
 
 4. Lumber, with a similarly ambiguous beeswarm, is not as negative as wheat when it comes to exaggerated holding, probably due to the fact that it is "easier" to get rid of a full hand of lumber than wheat (the option to default to roads, which require 50% lumber, is always there, while meanwhile the only thing requiring more than 33% grain is a city, which will require 60% of the game's most valuable resource). Also, starting without lumber is, according to the graph, a pretty bad sign.
 
@@ -893,18 +894,19 @@ A common debate amongst Catan players is which resource is the most valuable, wi
 
 
 
-1. In permutation importance the model does give a little higher value to wool and adjusts its ambiguous earlier opinion of lumber to a near importance of ore. This means that, despite the model not ranking lumber's magnitude as highly as ore, it is usually a very clear sign in the majority of games, both in lumber drawn and lumber traded for. Lumber is not the central attacking midfielder capable of winning a game on its own but serves a very important role as the number 6 in controlling the game. The model does not value it very highly when predicting a game, but it suffers a lot when predicting it without it. Lumber acts as a sort of floor that you need, specifically in the beginning, to not be stuck with only 2 settlements, but it struggles to retain as much importance throughout, with that initial key role still giving it a higher importance than other resources.
+1. In permutation importance the model does give a little higher value to wool and adjusts its ambiguous earlier opinion of lumber to a near importance of ore. This means that, despite the model not ranking lumber's magnitude as highly as ore, it is usually a very clear sign in the majority of games, both in lumber drawn and lumber traded for. According to the models, lumber is not the central attacking midfielder capable of winning a game on its own but serves a very important role as the number 6 in controlling the game. The model does not value it very highly when predicting a game, but it suffers a lot when predicting it without it. Lumber acts as a sort of floor that you need, specifically in the beginning, to not be stuck with only 2 settlements and little board space, while maintaining a positive value until the end.
 
-2. Brick does not recover at all from the negative opinion held by the model earlier. This happens with brick having only three hexagons when compared to lumber, grain, and wool's four. It is a key part in why ore is so valuable. Even then, it is still valued as a below average resource.
+2. Brick does not recover at all from the negative opinion held by the model earlier. This happens with brick having only three hexagons when compared to lumber, grain, and wool's four. That scarcity is a key part in why ore is so valuable. Even then, it is still valued as a below average resource.
 
-3. My biggest surprise in the restricted resource analysis was the lack of importance given to grain. Perhaps it is a self-imposed blind due to my own experience, but I always perceived grain as a key resource. I cannot think of a single reason to explain why wool of all resources would appear as more important across all metrics than grain, but according to the results, they might be. Some possibilities:
+3. My biggest surprise in the restricted resource analysis was the lack of importance given to grain. Perhaps it is a self-imposed blind due to my own experience, but I always perceived grain as a key resource. I cannot think of a single reason to explain why wool of all resources would appear as more important across all metrics than grain, but according to the models, they are. Some possibilities:
 
    - The 4 tiles versus ore's 3 (but that does not seem to affect lumber as much).
-   - The fact that wheat is one of only 2 resources that have nothing where they are required at 50% or more (although wool has an even lower threshold, at 33%).
+   - The fact that wheat is one of only 2 resources that have nothing where they are required at 50% or more (although again, wool has an even lower threshold, at 33%).
    - Grain's importance is dissipated as a consequence of low feature variance and marginal utility saturation, where it acts as a baseline state that everyone owns, everyone can trade for, and everyone prepares for, while wool is more of a specialized resource for strategies like development cards (regardless, they are still available in the same quantities).
-   - The connection wheat has to the most valuable, most required resource in the game (ore) lowers its value, as to get rid of big quantities of wheat you need a lot of the scarcest material (the possibility that makes the most sense, as I guess wheat without an ore source is inefficient.
+   - The connection wheat has to the most valuable, most required resource in the game (ore) lowers its value, as to get rid of big quantities of wheat you need a lot of the scarcest material (the possibility that makes the most sense, as I guess wheat without an ore source is inefficient. Still, once again, the same argument can be made for wool).
 
-   Regardless, this barely makes sense to me, as they are available in similar hex counts and have the same development card requirement. In vanilla games, wool and wheat are available in similar quantities, and grain is needed for everything wool is but with the added cities requirement as well.
+
+This makes no sense to me. In vanilla games, wool and wheat are available in similar quantities / hex counts, and wheat is needed for everything wool is but with the added city requirement as well. The best explanation I can identify would be a mix of wheat being a resource every player prepares for when choosing their starting settlements, unlike wool, which lowers its magnitude, as well as the fact that cities require an additional 3 ore, which for the majority of players will not be easy to acquire, and that might raise its cost-benefit. Or maybe since every strategy needs it (settlements, cities, development cards, and knights) it is the most correlated resource with others and the model shares its importance across them. Regardless, my human pattern recognition cannot agree with the given importance.
 
 ---
 
@@ -923,6 +925,9 @@ A common debate amongst Catan players is which resource is the most valuable, wi
 
 Another long lasting debate amongst Catan players, which throughout this project saw an advantage given to Road all times but one. As I was not that sure of the size of the difference attributed by the model since I thought the fact that knights have such a high multicollinearity with development cards could be lowering the importance of army against road, a controlled experiment was ran with only the variables respective to the two Victory Point flags:
 
+
+---
+
 <img width="989" height="590" alt="Image" src="https://github.com/user-attachments/assets/bd7dc219-f6ae-4843-bfb6-5b6b0281b239" />
 
 ---
@@ -935,7 +940,7 @@ Another long lasting debate amongst Catan players, which throughout this project
 <img width="989" height="590" alt="Image" src="https://github.com/user-attachments/assets/5ba2bfdd-601f-43f5-9932-2da29acc9522" />
 
 
-
+---
 
 1. A landslide victory to Longest Road.
 
