@@ -1,3 +1,5 @@
+Note: Dataset and extraction code removed due to the original data source taking down repos that used data.
+
 # What drives winning in Catan?
 
 An end-to-end data science project extracting, engineering, cleaning and modelling competitive patterns from 43,947 online Catan games, with the goal of understanding what drives winning in the board game created in 1995, as well as attempting to predict game outcomes at different game horizons.
